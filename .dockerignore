@@ -10,3 +10,7 @@
 .coverage
 htmlcov
 staticfiles
+
+# Tests are not shipped in images (dev mounts the source as a volume)
+**/tests
+conftest.py

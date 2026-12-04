@@ -97,8 +97,10 @@ config/
   urls.py
 apps/
   core/          # health check y tareas de ejemplo
+    tests/
   users/         # modelo User propio (AUTH_USER_MODEL = users.User)
-tests/           # tests de pytest
+    tests/       # incluye factories.py (UserFactory)
+conftest.py      # fixtures de pytest compartidas (api_client, user, auth_client)
 Dockerfile       # multi-stage: target `dev` y `prod`
 docker-compose.yml
 ```
@@ -119,7 +121,7 @@ Toda la configuración llega por variables de entorno (ver `.env.example`), leí
 ## Docker
 
 - **`dev`**: todas las dependencias (incluidas las de desarrollo); el código se monta como volumen y `runserver` recarga en caliente.
-- **`prod`**: solo dependencias de runtime, `collectstatic` en build, usuario no root y `gunicorn`. Los estáticos los sirve WhiteNoise.
+- **`prod`**: solo dependencias de runtime y sin tests, `collectstatic` en build, usuario no root y `gunicorn`. Los estáticos los sirve WhiteNoise.
 
 ```bash
 docker build --target prod -t mlean-interview:prod .

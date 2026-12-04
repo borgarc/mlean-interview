@@ -1,7 +1,7 @@
 import pytest
 from rest_framework.test import APIClient
 
-from tests.factories import UserFactory
+from apps.users.tests.factories import UserFactory
 
 
 @pytest.fixture
