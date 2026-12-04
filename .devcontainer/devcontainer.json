@@ -1,0 +1,45 @@
+{
+  "name": "mlean-interview",
+  "dockerComposeFile": ["../docker-compose.yml", "docker-compose.devcontainer.yml"],
+  "service": "web",
+  "runServices": ["web", "worker", "db", "redis"],
+  "workspaceFolder": "/app",
+  "shutdownAction": "stopCompose",
+
+  // docker-compose.yml needs a .env file; create it on the host from the template.
+  "initializeCommand": "test -f .env || cp .env.example .env",
+  "postCreateCommand": "git config --global --add safe.directory /app && python manage.py migrate",
+
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Django", "onAutoForward": "notify" }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.mypy-type-checker",
+        "charliermarsh.ruff",
+        "batisteo.vscode-django",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.testing.pytestEnabled": true,
+        "python.testing.unittestEnabled": false,
+        "mypy-type-checker.importStrategy": "fromEnvironment",
+        "ruff.importStrategy": "fromEnvironment",
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true,
+          "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+          }
+        }
+      }
+    }
+  }
+}

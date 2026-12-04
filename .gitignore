@@ -22,4 +22,5 @@ media/
 # OS / editors
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json

@@ -1,0 +1,7 @@
+# Overrides applied on top of ../docker-compose.yml when opening the project in a dev container.
+services:
+  web:
+    # Keep the container alive; run/debug the server from the editor instead.
+    command: sleep infinity
+    # Ports are forwarded by the editor (forwardPorts), so don't publish them on the host.
+    ports: !reset []

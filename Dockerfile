@@ -23,6 +23,11 @@ WORKDIR /app
 # ---------------------------------------------------------------------------
 FROM base AS dev
 
+# git is needed when working inside the container (VS Code dev container).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project

@@ -32,6 +32,25 @@ make superuser   # (opcional) crea un usuario para el admin
 
 Si los puertos 8000 o 5432 ya están ocupados, cambia `WEB_PORT` / `DB_PORT` en `.env`.
 
+### Dev container (VS Code / Cursor)
+
+Alternativa a `make up` para desarrollar dentro del contenedor, con el intérprete, Ruff, mypy y pytest ya configurados en el editor.
+
+1. Instala la extensión **Dev Containers** (`ms-vscode-remote.remote-containers`).
+2. Abre la carpeta del proyecto y ejecuta **Dev Containers: Reopen in Container**.
+
+Al arrancar:
+
+- Se crea `.env` desde `.env.example` si no existe.
+- Se levantan `web`, `worker`, `db` y `redis` con el mismo `docker-compose.yml`, más el override `.devcontainer/docker-compose.devcontainer.yml`.
+- Se aplican las migraciones.
+
+El contenedor `web` no arranca el servidor por su cuenta: lánzalo desde **Run and Debug → "Django: runserver"** (con breakpoints) o con `python manage.py runserver 0.0.0.0:8000`. El editor reenvía el puerto 8000 automáticamente; si está ocupado en tu máquina, usa otro libre.
+
+Dentro del contenedor los comandos van directos, sin `make` ni `docker compose`: `pytest`, `ruff check .`, `mypy .`, etc.
+
+> El dev container usa su propio proyecto de compose (contenedores y volumen de BD distintos a los de `make up`). No levantes los dos a la vez si ambos publican el puerto 5432: cambia `DB_PORT` en `.env` si lo necesitas.
+
 ## Comandos (`make help`)
 
 | Comando | Descripción |
