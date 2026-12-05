@@ -17,6 +17,11 @@ jobs:
   lint:
     name: Lint (ruff + mypy)
     runs-on: ubuntu-latest
+    env:
+      # Only needed so the mypy Django plugin can load settings.
+      DJANGO_SECRET_KEY: ci
+      DATABASE_URL: postgres://app:app@localhost:5432/app
+      REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -49,7 +54,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DJANGO_SETTINGS_MODULE: config.settings.test
+      DJANGO_SECRET_KEY: ci
       DATABASE_URL: postgres://app:app@localhost:5432/app
       REDIS_URL: redis://localhost:6379/0
     steps:
@@ -64,7 +69,7 @@ jobs:
       - run: uv run pytest
 
   docker-build:
-    name: Docker build (prod target)
+    name: Docker build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +77,6 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          target: prod
           push: false
           tags: mlean-interview:ci
           cache-from: type=gha

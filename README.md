@@ -88,11 +88,7 @@ curl -H "Authorization: Token <key>" http://localhost:8000/api/tasks/<task_id>/
 
 ```
 config/
-  settings/
-    base.py      # configuración común, leída de variables de entorno
-    dev.py       # desarrollo (DEBUG)
-    test.py      # tests (Celery en modo eager, defaults sin .env)
-    prod.py      # producción (seguridad, WhiteNoise)
+  settings.py    # única configuración, leída de variables de entorno
   celery.py      # app de Celery
   urls.py
 apps/
@@ -100,8 +96,8 @@ apps/
     tests/
   users/         # modelo User propio (AUTH_USER_MODEL = users.User)
     tests/       # incluye factories.py (UserFactory)
-conftest.py      # fixtures de pytest compartidas (api_client, user, auth_client)
-Dockerfile       # multi-stage: target `dev` y `prod`
+conftest.py      # fixtures de pytest compartidas y Celery en modo eager para tests
+Dockerfile       # imagen única para web y worker
 docker-compose.yml
 ```
 
@@ -111,21 +107,15 @@ Toda la configuración llega por variables de entorno (ver `.env.example`), leí
 
 | Variable | Descripción |
 | --- | --- |
-| `DJANGO_SETTINGS_MODULE` | `config.settings.dev` (por defecto en `manage.py`), `test` o `prod` |
 | `DJANGO_SECRET_KEY` | Obligatoria |
 | `DJANGO_DEBUG` | `True` / `False` |
-| `DJANGO_ALLOWED_HOSTS` | Lista separada por comas (obligatoria en prod) |
+| `DJANGO_ALLOWED_HOSTS` | Lista separada por comas |
 | `DATABASE_URL` | p. ej. `postgres://app:app@db:5432/app` |
 | `REDIS_URL` | p. ej. `redis://redis:6379/0` (broker y result backend por defecto) |
 
 ## Docker
 
-- **`dev`**: todas las dependencias (incluidas las de desarrollo); el código se monta como volumen y `runserver` recarga en caliente.
-- **`prod`**: solo dependencias de runtime y sin tests, `collectstatic` en build, usuario no root y `gunicorn`. Los estáticos los sirve WhiteNoise.
-
-```bash
-docker build --target prod -t mlean-interview:prod .
-```
+Una sola imagen (`python:3.13-slim` + uv) con todas las dependencias, usada por `web` (`runserver`) y `worker` (Celery). En desarrollo el código se monta como volumen, así que los cambios se recargan en caliente.
 
 `docker-compose.yml` levanta `web`, `worker` (Celery), `db` (PostgreSQL 15) y `redis`, con healthchecks para que `web` y `worker` esperen a que la base de datos y Redis estén listos.
 
@@ -135,4 +125,4 @@ docker build --target prod -t mlean-interview:prod .
 
 1. **lint**: `ruff check`, `ruff format --check` y `mypy`.
 2. **test**: comprueba que no falten migraciones y ejecuta `pytest` contra PostgreSQL 15 y Redis reales (service containers), con un mínimo del 80 % de cobertura.
-3. **docker-build**: construye la imagen `prod` (sin publicarla) para asegurar que compila.
+3. **docker-build**: construye la imagen (sin publicarla) para asegurar que compila.

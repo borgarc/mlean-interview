@@ -19,7 +19,7 @@ down: ## Stop all services
 logs: ## Follow service logs
 	$(COMPOSE) logs -f
 
-build: .env ## Build the dev image
+build: .env ## Build the Docker image
 	$(COMPOSE) build
 
 migrate: .env ## Apply database migrations

@@ -1,8 +1,6 @@
 x-app: &app
-  build:
-    context: .
-    target: dev
-  image: mlean-interview:dev
+  build: .
+  image: mlean-interview
   env_file: .env
   volumes:
     - .:/app
