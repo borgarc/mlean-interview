@@ -17,6 +17,12 @@ make up
 La aplicación queda disponible en http://localhost:8000 (admin en `/admin/`).
 Las migraciones se aplican automáticamente al arrancar el servicio `web`.
 
+### Dev Container
+
+El repo incluye un [Dev Container](https://containers.dev/) (`.devcontainer/`) que reutiliza el `docker-compose.yml`.
+En VS Code: *Dev Containers: Reopen in Container*. Levanta `web` y `db`, crea el `.env` si no existe
+y configura el intérprete (`/opt/venv`), pytest y ruff (formato al guardar).
+
 ## Comandos
 
 | Comando | Descripción |
