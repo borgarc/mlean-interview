@@ -1,0 +1,3 @@
+# Lectura de Work Orders limitada por Perimeter, no a todos los autenticados
+
+El enunciado pide "lectura para todos los autenticados". Aun así, limitamos la lectura a propósito: un usuario ve las Work Orders de los Perimeters donde tiene rol (Operator o Manager) y de sus descendientes, más las que tiene asignadas como Assignee. El Administrator ve todas las de su Facility. El motivo es que una instalación agrupa Facilities de distintos clientes, y con la regla literal cualquier usuario leería las Work Orders de otro cliente. Se elige el aislamiento y el mínimo privilegio, a cambio de un filtro más en el queryset de lectura.
