@@ -43,49 +43,54 @@ erDiagram
     USER ||--o{ TRANSITION : "la realiza"
 
     FACILITY {
+        bigint id PK
         string name
         string timezone
         string language
         datetime date_removed
     }
     PERIMETER {
-        fk facility
-        fk parent "nullable"
+        bigint id PK
+        bigint facility_id FK
+        bigint parent_id FK "nullable"
         string name
         datetime date_removed
     }
     PERIMETER_CLOSURE {
-        fk ancestor
-        fk descendant
+        bigint ancestor_id FK
+        bigint descendant_id FK
         int depth
     }
     USER {
-        fk facility
+        bigint id PK
+        bigint facility_id FK
         bool is_facility_admin
     }
     PERIMETER_ROLE {
-        fk user
-        fk perimeter
-        enum role "OPERATOR | MANAGER"
+        bigint user_id FK
+        bigint perimeter_id FK
+        string role "OPERATOR | MANAGER"
     }
     WORK_ORDER {
-        fk perimeter
-        fk facility
+        bigint id PK
+        bigint perimeter_id FK
+        bigint facility_id FK "desnormalizada"
         text description
-        enum priority "LOW | MEDIUM | HIGH | CRITICAL"
-        enum status "OPEN | IN_PROGRESS | COMPLETED | VERIFIED"
-        fk assignee "nullable"
-        fk creator
+        string priority "LOW | MEDIUM | HIGH | CRITICAL"
+        string status "OPEN | IN_PROGRESS | COMPLETED | VERIFIED"
+        bigint assignee_id FK "nullable"
+        bigint creator_id FK
         datetime due_date "UTC"
         datetime created_at
         datetime alerted_at "nullable"
         datetime date_removed
     }
     TRANSITION {
-        fk work_order
-        enum from_status
-        enum to_status
-        fk user
+        bigint id PK
+        bigint work_order_id FK
+        string from_status
+        string to_status
+        bigint user_id FK
         datetime created_at
         text comment
     }
@@ -293,7 +298,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant Mail as Email
     Beat->>Task: cada 15 min
-    Task->>DB: CRITICAL + OPEN + sin Assignee + sin alerted_at + created_at < now−24h (índice parcial)
+    Task->>DB: CRITICAL + OPEN + sin Assignee + sin alerted_at + creadas hace más de 24h (índice parcial)
     loop por cada Work Order
         Task->>DB: Managers del Perimeter y ancestros (closure) + Administrator
         Task->>Mail: email en el idioma de la Facility, horas en su zona horaria
@@ -314,9 +319,9 @@ He usado Claude Code con un flujo de *skills* de ingeniería (las de Matt Pocock
 ```mermaid
 flowchart LR
     G["Rondas de preguntas<br/>(grill-with-docs)"] --> D["GLOSSARY.md + ADRs"]
-    D --> US["User stories por epic<br/>#4–#19"]
-    US --> S["Spec<br/>(to-spec) #21"]
-    S --> T["Tickets verticales<br/>(to-tickets) #22–#32"]
+    D --> US["User stories por epic<br/>issues 4–19"]
+    US --> S["Spec<br/>(to-spec) issue 21"]
+    S --> T["Tickets verticales<br/>(to-tickets) issues 22–32"]
     T --> I["Implementación<br/>(implement + tdd + code-review)"]
 ```
 
