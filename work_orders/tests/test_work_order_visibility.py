@@ -58,6 +58,30 @@ def test_operator_sees_work_orders_of_their_perimeter_and_descendants_only(facil
 
 
 @pytest.mark.django_db
+def test_manager_sees_work_orders_of_descendants_but_not_of_ancestors(facility_tree):
+    manager = make_user(facility=facility_tree["facility"], manager_of=[facility_tree["ibericos"]])
+    make_work_order(perimeter=facility_tree["loncheados"])
+    in_ibericos = make_work_order(perimeter=facility_tree["ibericos"])
+    in_corte = make_work_order(perimeter=facility_tree["corte"])
+
+    assert listed_ids(manager) == {in_ibericos.pk, in_corte.pk}
+
+
+@pytest.mark.django_db
+def test_roles_on_several_ancestors_and_assignment_list_each_work_order_once(facility_tree):
+    user = make_user(
+        facility=facility_tree["facility"],
+        manager_of=[facility_tree["loncheados"]],
+        operator_of=[facility_tree["ibericos"]],
+    )
+    in_corte = make_work_order(perimeter=facility_tree["corte"], assignee=user)
+
+    response = client_for(user).get(URL)
+
+    assert [wo["id"] for wo in response.json()] == [in_corte.pk]
+
+
+@pytest.mark.django_db
 def test_assignee_without_a_role_sees_their_work_order_in_the_list(facility_tree):
     assignee = make_user(facility=facility_tree["facility"])
     assigned = make_work_order(perimeter=facility_tree["corte"], assignee=assignee)
