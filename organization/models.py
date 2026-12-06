@@ -47,13 +47,20 @@ class Perimeter(SoftDeleteModel):
 
 
 class PerimeterClosure(models.Model):
-    """Every (ancestor, descendant) pair of the Perimeter tree, self-pairs included."""
+    """Every (ancestor, descendant) pair of the Perimeter tree, self-pairs included.
+
+    Two composite indexes, one per question asked of the tree; the FKs' own
+    single-column indexes are disabled because these already cover them:
+    - "descendants of X" (read scope): unique (ancestor, descendant)
+    - "ancestors of X" (write permission): (descendant, ancestor)
+    Both include the other column, so lookups are index-only scans.
+    """
 
     ancestor = models.ForeignKey(
-        Perimeter, on_delete=models.CASCADE, related_name="descendant_links"
+        Perimeter, on_delete=models.CASCADE, related_name="descendant_links", db_index=False
     )
     descendant = models.ForeignKey(
-        Perimeter, on_delete=models.CASCADE, related_name="ancestor_links"
+        Perimeter, on_delete=models.CASCADE, related_name="ancestor_links", db_index=False
     )
     depth = models.PositiveIntegerField()
 
@@ -63,7 +70,9 @@ class PerimeterClosure(models.Model):
                 fields=["ancestor", "descendant"], name="perimeter_closure_unique_pair"
             )
         ]
-        indexes = [models.Index(fields=["descendant"], name="perimeter_closure_desc_idx")]
+        indexes = [
+            models.Index(fields=["descendant", "ancestor"], name="perimeter_closure_desc_anc_idx")
+        ]
 
     def __str__(self):
         return f"{self.ancestor_id} → {self.descendant_id} ({self.depth})"
