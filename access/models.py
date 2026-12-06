@@ -1,6 +1,17 @@
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
+
+
+class UserManager(DjangoUserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        # `createsuperuser` passes ForeignKey REQUIRED_FIELDS as the raw id
+        # (e.g. facility="1"), not as an instance.
+        facility = extra_fields.get("facility")
+        if facility is not None and not isinstance(facility, models.Model):
+            extra_fields["facility_id"] = extra_fields.pop("facility")
+        return super().create_superuser(username, email, password, **extra_fields)
 
 
 class User(AbstractUser):
@@ -16,6 +27,8 @@ class User(AbstractUser):
     )
 
     REQUIRED_FIELDS = ["email", "facility"]
+
+    objects = UserManager()
 
 
 # Module level (not nested in PerimeterRole) so PerimeterRole.Meta can reference it;
