@@ -2,7 +2,6 @@ from django.conf import settings
 from django.db import models
 
 from common.models import SoftDeleteModel
-from organization.models import Facility, Perimeter
 
 
 class WorkOrder(SoftDeleteModel):
@@ -18,10 +17,15 @@ class WorkOrder(SoftDeleteModel):
         COMPLETED = "COMPLETED"
         VERIFIED = "VERIFIED"
 
-    perimeter = models.ForeignKey(Perimeter, on_delete=models.PROTECT, related_name="work_orders")
+    perimeter = models.ForeignKey(
+        "organization.Perimeter", on_delete=models.PROTECT, related_name="work_orders"
+    )
     # Denormalized from `perimeter`. Safe because a Work Order's Perimeter never changes.
     facility = models.ForeignKey(
-        Facility, on_delete=models.PROTECT, related_name="work_orders", editable=False
+        "organization.Facility",
+        on_delete=models.PROTECT,
+        related_name="work_orders",
+        editable=False,
     )
     description = models.TextField()
     priority = models.CharField(max_length=16, choices=Priority.choices)

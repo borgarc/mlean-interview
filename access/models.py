@@ -2,13 +2,13 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
-from organization.models import Facility, Perimeter
-
 
 class User(AbstractUser):
     """Every user belongs to exactly one Facility; their roles live inside it."""
 
-    facility = models.ForeignKey(Facility, on_delete=models.PROTECT, related_name="users")
+    facility = models.ForeignKey(
+        "organization.Facility", on_delete=models.PROTECT, related_name="users"
+    )
     is_facility_admin = models.BooleanField(
         "Administrator",
         default=False,
@@ -24,7 +24,9 @@ class PerimeterRole(models.Model):
         MANAGER = "MANAGER", "Manager"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="perimeter_roles")
-    perimeter = models.ForeignKey(Perimeter, on_delete=models.CASCADE, related_name="roles")
+    perimeter = models.ForeignKey(
+        "organization.Perimeter", on_delete=models.CASCADE, related_name="roles"
+    )
     role = models.CharField(max_length=16, choices=Role.choices)
 
     class Meta:
