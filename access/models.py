@@ -23,7 +23,10 @@ class PerimeterRole(models.Model):
         OPERATOR = "OPERATOR", "Operator"
         MANAGER = "MANAGER", "Manager"
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="perimeter_roles")
+    # No single-column index on `user`: the unique (user, perimeter) index starts with it.
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="perimeter_roles", db_index=False
+    )
     perimeter = models.ForeignKey(
         "organization.Perimeter", on_delete=models.CASCADE, related_name="roles"
     )
