@@ -27,6 +27,13 @@ class Facility(SoftDeleteModel):
 
     class Meta:
         verbose_name_plural = "facilities"
+        constraints = [
+            # choices are only checked by forms/serializers; enforce the set in Postgres too.
+            models.CheckConstraint(
+                condition=models.Q(language__in=[code for code, _ in settings.LANGUAGES]),
+                name="facility_supported_language",
+            )
+        ]
 
     def __str__(self):
         return self.name

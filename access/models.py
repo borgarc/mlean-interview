@@ -18,10 +18,15 @@ class User(AbstractUser):
     REQUIRED_FIELDS = ["email", "facility"]
 
 
+# Module level (not nested in PerimeterRole) so PerimeterRole.Meta can reference it;
+# exposed as PerimeterRole.Role.
+class Role(models.TextChoices):
+    OPERATOR = "OPERATOR", "Operator"
+    MANAGER = "MANAGER", "Manager"
+
+
 class PerimeterRole(models.Model):
-    class Role(models.TextChoices):
-        OPERATOR = "OPERATOR", "Operator"
-        MANAGER = "MANAGER", "Manager"
+    Role = Role
 
     # No single-column index on `user`: the unique (user, perimeter) index starts with it.
     user = models.ForeignKey(
@@ -34,7 +39,12 @@ class PerimeterRole(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["user", "perimeter"], name="perimeter_role_unique_user")
+            models.UniqueConstraint(
+                fields=["user", "perimeter"], name="perimeter_role_unique_user"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(role__in=Role.values), name="perimeter_role_valid_role"
+            ),
         ]
 
     def __str__(self):
