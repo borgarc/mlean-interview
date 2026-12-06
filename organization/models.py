@@ -1,3 +1,4 @@
+from functools import cache
 from zoneinfo import available_timezones
 
 from django.conf import settings
@@ -7,8 +8,15 @@ from django.db import models
 from common.models import SoftDeleteModel
 
 
+@cache
+def _iana_timezones() -> frozenset[str]:
+    # available_timezones() rescans the tz database on every call (~16 ms).
+    return frozenset(available_timezones())
+
+
 def validate_timezone(value):
-    if value not in available_timezones():
+    # Referenced by path from migrations: keep its name and module.
+    if value not in _iana_timezones():
         raise ValidationError(f"“{value}” is not a valid IANA timezone (e.g. Europe/Madrid).")
 
 
