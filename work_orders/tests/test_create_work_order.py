@@ -11,7 +11,7 @@ URL = "/api/work-orders/"
 
 
 @pytest.fixture
-def factory_tree():
+def perimeter_tree():
     """Loncheados → Ibéricos → Corte, inside one Facility."""
     facility = make_facility(name="Campofrío Burgos")
     loncheados = make_perimeter(facility=facility, name="Loncheados")
@@ -37,18 +37,20 @@ def client_for(user):
 
 
 @pytest.mark.django_db
-def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(factory_tree):
-    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
+def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
     client = client_for(manager)
 
-    created = client.post(URL, payload(factory_tree["corte"]), format="json")
+    created = client.post(URL, payload(perimeter_tree["corte"]), format="json")
 
     assert created.status_code == 201
     listed = client.get(URL)
     assert listed.status_code == 200
     assert [wo["id"] for wo in listed.json()] == [created.json()["id"]]
     work_order = listed.json()[0]
-    assert work_order["perimeter"] == factory_tree["corte"].pk
+    assert work_order["perimeter"] == perimeter_tree["corte"].pk
     assert work_order["description"] == "Cambiar la cuchilla de la loncheadora"
     assert work_order["priority"] == "HIGH"
     assert work_order["status"] == "OPEN"
@@ -58,34 +60,36 @@ def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(factor
 
 
 @pytest.mark.django_db
-def test_manager_cannot_create_work_order_in_an_ancestor(factory_tree):
-    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["corte"]])
+def test_manager_cannot_create_work_order_in_an_ancestor(perimeter_tree):
+    manager = make_user(facility=perimeter_tree["facility"], manager_of=[perimeter_tree["corte"]])
 
-    response = client_for(manager).post(URL, payload(factory_tree["loncheados"]), format="json")
+    response = client_for(manager).post(URL, payload(perimeter_tree["loncheados"]), format="json")
 
     assert response.status_code == 403
     assert client_for(manager).get(URL).json() == []
 
 
 @pytest.mark.django_db
-def test_operator_cannot_create_work_order(factory_tree):
+def test_operator_cannot_create_work_order(perimeter_tree):
     operator = make_user(
-        facility=factory_tree["facility"], operator_of=[factory_tree["loncheados"]]
+        facility=perimeter_tree["facility"], operator_of=[perimeter_tree["loncheados"]]
     )
 
-    response = client_for(operator).post(URL, payload(factory_tree["corte"]), format="json")
+    response = client_for(operator).post(URL, payload(perimeter_tree["corte"]), format="json")
 
     assert response.status_code == 403
 
 
 @pytest.mark.django_db
-def test_status_and_creator_are_set_by_the_server_whatever_the_body_says(factory_tree):
-    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
-    impostor = make_user(facility=factory_tree["facility"])
+def test_status_and_creator_are_set_by_the_server_whatever_the_body_says(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    impostor = make_user(facility=perimeter_tree["facility"])
 
     response = client_for(manager).post(
         URL,
-        payload(factory_tree["corte"], status="VERIFIED", creator=impostor.pk),
+        payload(perimeter_tree["corte"], status="VERIFIED", creator=impostor.pk),
         format="json",
     )
 
@@ -95,16 +99,18 @@ def test_status_and_creator_are_set_by_the_server_whatever_the_body_says(factory
 
 
 @pytest.mark.django_db
-def test_manager_can_set_an_assignee_on_creation(factory_tree):
-    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
-    technician = make_user(facility=factory_tree["facility"])
+def test_manager_can_set_an_assignee_on_creation(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    assignee = make_user(facility=perimeter_tree["facility"])
 
     response = client_for(manager).post(
-        URL, payload(factory_tree["corte"], assignee=technician.pk), format="json"
+        URL, payload(perimeter_tree["corte"], assignee=assignee.pk), format="json"
     )
 
     assert response.status_code == 201
-    assert client_for(manager).get(URL).json()[0]["assignee"] == technician.pk
+    assert client_for(manager).get(URL).json()[0]["assignee"] == assignee.pk
 
 
 @pytest.mark.django_db
@@ -115,9 +121,11 @@ def test_anonymous_user_cannot_use_the_api():
 
 
 @pytest.mark.django_db
-def test_cannot_create_work_order_in_a_removed_perimeter(factory_tree):
-    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
-    corte = factory_tree["corte"]
+def test_cannot_create_work_order_in_a_removed_perimeter(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    corte = perimeter_tree["corte"]
     corte.date_removed = timezone.now()
     corte.save()
 

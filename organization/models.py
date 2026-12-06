@@ -1,3 +1,5 @@
+from zoneinfo import available_timezones
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -5,9 +7,14 @@ from django.db import models
 from common.models import SoftDeleteModel
 
 
+def validate_timezone(value):
+    if value not in available_timezones():
+        raise ValidationError(f"“{value}” is not a valid IANA timezone (e.g. Europe/Madrid).")
+
+
 class Facility(SoftDeleteModel):
     name = models.CharField(max_length=200)
-    timezone = models.CharField(max_length=64, default="UTC")
+    timezone = models.CharField(max_length=64, default="UTC", validators=[validate_timezone])
     language = models.CharField(max_length=10, choices=settings.LANGUAGES, default="en")
 
     class Meta:
