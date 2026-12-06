@@ -1,0 +1,127 @@
+from datetime import UTC, datetime
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from access.factories import make_user
+from organization.factories import make_facility, make_perimeter
+
+URL = "/api/work-orders/"
+
+
+@pytest.fixture
+def factory_tree():
+    """Loncheados → Ibéricos → Corte, inside one Facility."""
+    facility = make_facility(name="Campofrío Burgos")
+    loncheados = make_perimeter(facility=facility, name="Loncheados")
+    ibericos = make_perimeter(facility=facility, name="Ibéricos", parent=loncheados)
+    corte = make_perimeter(facility=facility, name="Corte", parent=ibericos)
+    return {"facility": facility, "loncheados": loncheados, "corte": corte}
+
+
+def payload(perimeter, **overrides):
+    return {
+        "perimeter": perimeter.pk,
+        "description": "Cambiar la cuchilla de la loncheadora",
+        "priority": "HIGH",
+        "due_date": "2026-12-20T10:00:00Z",
+        **overrides,
+    }
+
+
+def client_for(user):
+    client = APIClient()
+    client.force_authenticate(user)
+    return client
+
+
+@pytest.mark.django_db
+def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(factory_tree):
+    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
+    client = client_for(manager)
+
+    created = client.post(URL, payload(factory_tree["corte"]), format="json")
+
+    assert created.status_code == 201
+    listed = client.get(URL)
+    assert listed.status_code == 200
+    assert [wo["id"] for wo in listed.json()] == [created.json()["id"]]
+    work_order = listed.json()[0]
+    assert work_order["perimeter"] == factory_tree["corte"].pk
+    assert work_order["description"] == "Cambiar la cuchilla de la loncheadora"
+    assert work_order["priority"] == "HIGH"
+    assert work_order["status"] == "OPEN"
+    assert work_order["creator"] == manager.pk
+    assert work_order["assignee"] is None
+    assert datetime.fromisoformat(work_order["due_date"]) == datetime(2026, 12, 20, 10, tzinfo=UTC)
+
+
+@pytest.mark.django_db
+def test_manager_cannot_create_work_order_in_an_ancestor(factory_tree):
+    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["corte"]])
+
+    response = client_for(manager).post(URL, payload(factory_tree["loncheados"]), format="json")
+
+    assert response.status_code == 403
+    assert client_for(manager).get(URL).json() == []
+
+
+@pytest.mark.django_db
+def test_operator_cannot_create_work_order(factory_tree):
+    operator = make_user(
+        facility=factory_tree["facility"], operator_of=[factory_tree["loncheados"]]
+    )
+
+    response = client_for(operator).post(URL, payload(factory_tree["corte"]), format="json")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_status_and_creator_are_set_by_the_server_whatever_the_body_says(factory_tree):
+    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
+    impostor = make_user(facility=factory_tree["facility"])
+
+    response = client_for(manager).post(
+        URL,
+        payload(factory_tree["corte"], status="VERIFIED", creator=impostor.pk),
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "OPEN"
+    assert response.json()["creator"] == manager.pk
+
+
+@pytest.mark.django_db
+def test_manager_can_set_an_assignee_on_creation(factory_tree):
+    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
+    technician = make_user(facility=factory_tree["facility"])
+
+    response = client_for(manager).post(
+        URL, payload(factory_tree["corte"], assignee=technician.pk), format="json"
+    )
+
+    assert response.status_code == 201
+    assert client_for(manager).get(URL).json()[0]["assignee"] == technician.pk
+
+
+@pytest.mark.django_db
+def test_anonymous_user_cannot_use_the_api():
+    # SessionAuthentication is DRF's first default class and sends no
+    # WWW-Authenticate header, so DRF answers 403 rather than 401.
+    assert APIClient().get(URL).status_code == 403
+
+
+@pytest.mark.django_db
+def test_cannot_create_work_order_in_a_removed_perimeter(factory_tree):
+    manager = make_user(facility=factory_tree["facility"], manager_of=[factory_tree["loncheados"]])
+    corte = factory_tree["corte"]
+    corte.date_removed = timezone.now()
+    corte.save()
+
+    response = client_for(manager).post(URL, payload(corte), format="json")
+
+    assert response.status_code == 400
+    assert "perimeter" in response.json()

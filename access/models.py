@@ -1,0 +1,46 @@
+from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.db import models
+
+from organization.models import Facility, Perimeter
+
+
+class User(AbstractUser):
+    """Every user belongs to exactly one Facility; their roles live inside it."""
+
+    facility = models.ForeignKey(Facility, on_delete=models.PROTECT, related_name="users")
+    is_facility_admin = models.BooleanField(
+        "Administrator",
+        default=False,
+        help_text="Access to every Perimeter of the user's Facility.",
+    )
+
+    REQUIRED_FIELDS = ["email", "facility"]
+
+
+class PerimeterRole(models.Model):
+    class Role(models.TextChoices):
+        OPERATOR = "OPERATOR", "Operator"
+        MANAGER = "MANAGER", "Manager"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="perimeter_roles")
+    perimeter = models.ForeignKey(Perimeter, on_delete=models.CASCADE, related_name="roles")
+    role = models.CharField(max_length=16, choices=Role.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "perimeter"], name="perimeter_role_unique_user")
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.get_role_display()} · {self.perimeter}"
+
+    def clean(self):
+        try:
+            user, perimeter = self.user, self.perimeter
+        except ObjectDoesNotExist:
+            return  # missing fields are reported by field validation
+        if user.facility_id != perimeter.facility_id:
+            raise ValidationError(
+                {"perimeter": "The Perimeter must belong to the user's Facility."}
+            )
