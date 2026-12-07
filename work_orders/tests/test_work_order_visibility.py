@@ -7,12 +7,7 @@ from rest_framework.test import APIClient
 from access.factories import make_user
 from organization.factories import make_facility, make_perimeter
 from work_orders.factories import make_work_order
-
-URL = "/api/work-orders/"
-
-
-def detail_url(work_order):
-    return f"{URL}{work_order.pk}/"
+from work_orders.tests.helpers import URL, client_for, detail_url
 
 
 @pytest.fixture
@@ -30,12 +25,6 @@ def facility_tree():
         "corte": corte,
         "charcuteria": charcuteria,
     }
-
-
-def client_for(user):
-    client = APIClient()
-    client.force_authenticate(user)
-    return client
 
 
 def listed_ids(user):
