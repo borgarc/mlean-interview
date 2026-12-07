@@ -1,0 +1,671 @@
+{
+  "info": {
+    "name": "mPS · Work Orders",
+    "description": "Peticiones de la API de Work Orders.\n\nPreparación (Django admin, http://localhost:8000/admin/):\n1. Una Facility con al menos un Perimeter → `perimeterId`.\n2. Un usuario Manager de ese Perimeter (o de un ancestro) → `username` / `password`.\n3. Un usuario Operator de ese Perimeter → `operatorUsername` / `operatorPassword`.\n4. Un usuario de la misma Facility para asignar → `assigneeId`.\n\nAutenticación: Basic Auth (la que trae DRF por defecto). Por defecto se usa el Manager; las peticiones «como Operator» la sobrescriben.\n\nEjecutando la colección en orden (Run collection) todas las peticiones pasan su test: «Crear» guarda el id en `workOrderId` para las siguientes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{username}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{password}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "username",
+      "value": "manager"
+    },
+    {
+      "key": "password",
+      "value": "manager"
+    },
+    {
+      "key": "operatorUsername",
+      "value": "operator"
+    },
+    {
+      "key": "operatorPassword",
+      "value": "operator"
+    },
+    {
+      "key": "perimeterId",
+      "value": "1"
+    },
+    {
+      "key": "assigneeId",
+      "value": "1"
+    },
+    {
+      "key": "workOrderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Work Orders",
+      "item": [
+        {
+          "name": "Listar Work Orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "Work Orders visibles para el usuario: toda la Facility si es Administrator; si no, las de los Perimeters donde tiene rol y sus descendientes, más las que tiene asignadas como Assignee. Las eliminadas no salen."
+          }
+        },
+        {
+          "name": "Crear Work Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "Requiere ser Manager del Perimeter o de un ancestro, o Administrator. El estado (OPEN) y el Creator (el usuario autenticado) los pone el servidor. El Assignee es opcional y tiene que ser de la misma Facility. Guarda el id en `workOrderId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ver detalle de una Work Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "404 si no existe, está eliminada o queda fuera del ámbito del usuario."
+          }
+        },
+        {
+          "name": "Editar Work Order (PATCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "Edición parcial. Solo se pueden cambiar description, priority, assignee y due_date; status, perimeter y creator se ignoran. Una Work Order VERIFIED no se edita (400) y una IN_PROGRESS o COMPLETED no puede quedarse sin Assignee (400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"CRITICAL\",\n  \"description\": \"Afilar la cuchilla de la loncheadora\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reemplazar Work Order (PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "Edición completa: description, priority y due_date son obligatorios. El perimeter se envía pero se ignora (una Work Order no cambia de Perimeter).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Revisar la loncheadora\",\n  \"priority\": \"MEDIUM\",\n  \"assignee\": null,\n  \"due_date\": \"2026-12-24T08:30:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar Work Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "Soft delete: rellena date_removed y la fila se conserva. Solo en OPEN; en IN_PROGRESS, COMPLETED o VERIFIED responde 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Errores esperados",
+      "item": [
+        {
+          "name": "Ver una Work Order eliminada → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "Tras «Eliminar Work Order», la misma Work Order ya no se encuentra."
+          }
+        },
+        {
+          "name": "Sin autenticar → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "DRF responde 403 y no 401 porque su primera clase de autenticación (sesión) no envía cabecera WWW-Authenticate.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Crear con prioridad no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "Prioridades válidas: LOW, MEDIUM, HIGH, CRITICAL.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"URGENTISIMA\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear en un Perimeter que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "Un Perimeter de otra Facility da exactamente el mismo error, para no revelar que existe.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": 999999,\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear como Operator → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "El Operator solo tiene lectura.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operatorUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operatorPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear Work Order de apoyo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders"
+              ]
+            },
+            "description": "Crea una Work Order nueva (como Manager) para las peticiones siguientes y guarda su id en `workOrderId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Editar como Operator → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "El permiso se comprueba antes que el cuerpo: aunque la prioridad no sea válida, un Operator recibe 403 y no 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"URGENTISIMA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operatorUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operatorPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar como Operator → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}"
+              ]
+            },
+            "description": "Solo un Manager del Perimeter o de un ancestro, o el Administrator, puede eliminar.",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operatorUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operatorPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
