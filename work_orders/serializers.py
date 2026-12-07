@@ -35,6 +35,13 @@ class WorkOrderSerializer(serializers.ModelSerializer):
         fields["assignee"].queryset = User.objects.filter(facility_id=facility_id)
         return fields
 
+    def validate_assignee(self, assignee):
+        # Started work always has someone responsible (OPEN → IN_PROGRESS requires
+        # an Assignee); an edit must not undo that.
+        if assignee is None and self.instance and self.instance.status != WorkOrder.Status.OPEN:
+            raise serializers.ValidationError("A started Work Order must keep its Assignee.")
+        return assignee
+
     def update(self, instance, validated_data):
         # Write only the edited columns: a full save would also write the
         # `status` read when the request started, undoing a concurrent Transition.

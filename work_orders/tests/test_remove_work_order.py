@@ -71,3 +71,15 @@ def test_administrator_removes_in_any_perimeter_of_their_facility(perimeter_tree
 
     assert response.status_code == 204
     assert client.get(detail_url(work_order)).status_code == 404
+
+
+@pytest.mark.django_db
+def test_operator_gets_403_even_when_the_work_order_is_started(perimeter_tree):
+    operator = make_user(
+        facility=perimeter_tree["facility"], operator_of=[perimeter_tree["loncheados"]]
+    )
+    work_order = make_work_order(perimeter=perimeter_tree["corte"], status="IN_PROGRESS")
+
+    response = client_for(operator).delete(detail_url(work_order))
+
+    assert response.status_code == 403

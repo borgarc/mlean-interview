@@ -137,3 +137,52 @@ def test_assignee_of_another_facility_is_rejected_on_edit(perimeter_tree):
     assert response.status_code == 400
     assert "assignee" in response.json()
     assert client.get(detail_url(work_order)).json()["assignee"] is None
+
+
+@pytest.mark.django_db
+def test_operator_gets_403_even_with_an_invalid_body(perimeter_tree):
+    # Permission is checked before the body: a 400 would tell a read-only
+    # user how to build a valid edit they are not allowed to make anyway.
+    operator = make_user(
+        facility=perimeter_tree["facility"], operator_of=[perimeter_tree["loncheados"]]
+    )
+    work_order = make_work_order(perimeter=perimeter_tree["corte"])
+
+    response = client_for(operator).patch(
+        detail_url(work_order), {"priority": "URGENTÍSIMA"}, format="json"
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", ["IN_PROGRESS", "COMPLETED"])
+def test_started_work_order_cannot_lose_its_assignee(perimeter_tree, status):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    assignee = make_user(facility=perimeter_tree["facility"])
+    work_order = make_work_order(
+        perimeter=perimeter_tree["corte"], status=status, assignee=assignee
+    )
+    client = client_for(manager)
+
+    response = client.patch(detail_url(work_order), {"assignee": None}, format="json")
+
+    assert response.status_code == 400
+    assert "assignee" in response.json()
+    assert client.get(detail_url(work_order)).json()["assignee"] == assignee.pk
+
+
+@pytest.mark.django_db
+def test_open_work_order_can_lose_its_assignee(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    assignee = make_user(facility=perimeter_tree["facility"])
+    work_order = make_work_order(perimeter=perimeter_tree["corte"], assignee=assignee)
+
+    response = client_for(manager).patch(detail_url(work_order), {"assignee": None}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["assignee"] is None
