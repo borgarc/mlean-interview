@@ -133,3 +133,25 @@ def test_cannot_create_work_order_in_a_removed_perimeter(perimeter_tree):
 
     assert response.status_code == 400
     assert "perimeter" in response.json()
+
+
+@pytest.mark.django_db
+def test_perimeter_of_another_facility_is_rejected_as_if_it_did_not_exist(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    envasado = make_perimeter(facility=make_facility(name="Campofrío Torrijos"), name="Envasado")
+    client = client_for(manager)
+
+    foreign = client.post(URL, payload(envasado), format="json")
+    missing = client.post(
+        URL, {**payload(envasado), "perimeter": envasado.pk + 1000}, format="json"
+    )
+
+    # 400 (body validation), not 404: the URL is fine, a field is not. The error
+    # only differs from a missing id by the number, so the Perimeter's existence leaks nothing.
+    assert foreign.status_code == 400
+    assert foreign.json()["perimeter"] == [f'Invalid pk "{envasado.pk}" - object does not exist.']
+    assert missing.json()["perimeter"] == [
+        f'Invalid pk "{envasado.pk + 1000}" - object does not exist.'
+    ]
