@@ -1,4 +1,3 @@
-from django.utils import timezone
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -21,23 +20,21 @@ class WorkOrderViewSet(
         return visible_work_orders(self.request.user).order_by("-created_at", "-id")
 
     def perform_create(self, serializer):
-        perimeter = serializer.validated_data["perimeter"]
-        if not can_manage_perimeter(self.request.user, perimeter):
-            raise PermissionDenied("You are not a Manager of this Perimeter or its ancestors.")
+        self._require_manager(serializer.validated_data["perimeter"])
         serializer.save(creator=self.request.user, status=WorkOrder.Status.OPEN)
 
     def perform_update(self, serializer):
-        if not can_manage_perimeter(self.request.user, serializer.instance.perimeter):
-            raise PermissionDenied("You are not a Manager of this Perimeter or its ancestors.")
+        self._require_manager(serializer.instance.perimeter)
         if serializer.instance.status == WorkOrder.Status.VERIFIED:
             raise ValidationError("A VERIFIED Work Order cannot be edited.")
         serializer.save()
 
     def perform_destroy(self, instance):
-        if not can_manage_perimeter(self.request.user, instance.perimeter):
-            raise PermissionDenied("You are not a Manager of this Perimeter or its ancestors.")
+        self._require_manager(instance.perimeter)
         if instance.status != WorkOrder.Status.OPEN:
             raise ValidationError("Only an OPEN Work Order can be removed.")
-        # Soft delete: the row stays for history; the default manager hides it.
-        instance.date_removed = timezone.now()
-        instance.save(update_fields=["date_removed"])
+        instance.remove()
+
+    def _require_manager(self, perimeter):
+        if not can_manage_perimeter(self.request.user, perimeter):
+            raise PermissionDenied("You are not a Manager of this Perimeter or its ancestors.")

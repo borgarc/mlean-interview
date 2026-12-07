@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class ActiveManager(models.Manager):
@@ -24,3 +25,8 @@ class SoftDeleteModel(models.Model):
 
     class Meta:
         abstract = True
+
+    def remove(self):
+        """Soft delete: keep the row, hide it from `objects`."""
+        self.date_removed = timezone.now()
+        self.save(update_fields=["date_removed"])

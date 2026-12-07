@@ -3,33 +3,11 @@
 from datetime import UTC, datetime
 
 import pytest
-from rest_framework.test import APIClient
 
 from access.factories import make_user
-from organization.factories import make_facility, make_perimeter
+from organization.factories import make_facility
 from work_orders.factories import make_work_order
-
-URL = "/api/work-orders/"
-
-
-def detail_url(work_order):
-    return f"{URL}{work_order.pk}/"
-
-
-@pytest.fixture
-def perimeter_tree():
-    """Loncheados → Ibéricos → Corte, inside one Facility."""
-    facility = make_facility(name="Campofrío Burgos")
-    loncheados = make_perimeter(facility=facility, name="Loncheados")
-    ibericos = make_perimeter(facility=facility, name="Ibéricos", parent=loncheados)
-    corte = make_perimeter(facility=facility, name="Corte", parent=ibericos)
-    return {"facility": facility, "loncheados": loncheados, "corte": corte}
-
-
-def client_for(user):
-    client = APIClient()
-    client.force_authenticate(user)
-    return client
+from work_orders.tests.helpers import client_for, detail_url
 
 
 @pytest.mark.django_db
@@ -65,7 +43,9 @@ def test_operator_cannot_edit(perimeter_tree):
     operator = make_user(
         facility=perimeter_tree["facility"], operator_of=[perimeter_tree["loncheados"]]
     )
-    work_order = make_work_order(perimeter=perimeter_tree["corte"])
+    work_order = make_work_order(
+        perimeter=perimeter_tree["corte"], description="Revisar la loncheadora"
+    )
     client = client_for(operator)
 
     response = client.patch(detail_url(work_order), {"description": "Otra cosa"}, format="json")
@@ -132,7 +112,9 @@ def test_verified_work_order_cannot_be_edited(perimeter_tree):
     manager = make_user(
         facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
     )
-    work_order = make_work_order(perimeter=perimeter_tree["corte"], status="VERIFIED")
+    work_order = make_work_order(
+        perimeter=perimeter_tree["corte"], status="VERIFIED", description="Revisar la loncheadora"
+    )
     client = client_for(manager)
 
     response = client.patch(detail_url(work_order), {"description": "Otra cosa"}, format="json")

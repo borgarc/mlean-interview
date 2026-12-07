@@ -1,33 +1,10 @@
 """Removing a Work Order: only while OPEN, only by a Manager or the Administrator."""
 
 import pytest
-from rest_framework.test import APIClient
 
 from access.factories import make_user
-from organization.factories import make_facility, make_perimeter
 from work_orders.factories import make_work_order
-
-URL = "/api/work-orders/"
-
-
-def detail_url(work_order):
-    return f"{URL}{work_order.pk}/"
-
-
-@pytest.fixture
-def perimeter_tree():
-    """Loncheados → Ibéricos → Corte, inside one Facility."""
-    facility = make_facility(name="Campofrío Burgos")
-    loncheados = make_perimeter(facility=facility, name="Loncheados")
-    ibericos = make_perimeter(facility=facility, name="Ibéricos", parent=loncheados)
-    corte = make_perimeter(facility=facility, name="Corte", parent=ibericos)
-    return {"facility": facility, "loncheados": loncheados, "corte": corte}
-
-
-def client_for(user):
-    client = APIClient()
-    client.force_authenticate(user)
-    return client
+from work_orders.tests.helpers import URL, client_for, detail_url
 
 
 @pytest.mark.django_db
