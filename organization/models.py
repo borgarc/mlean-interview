@@ -91,3 +91,13 @@ class PerimeterClosure(models.Model):
 
     def __str__(self):
         return f"{self.ancestor_id} → {self.descendant_id} ({self.depth})"
+
+    @staticmethod
+    def descendant_ids(ancestors: "Perimeter | models.QuerySet[Perimeter]"):
+        """Subquery of the ids of every Perimeter under `ancestors` (one Perimeter
+        or a queryset of them), the ancestors themselves included."""
+        if isinstance(ancestors, Perimeter):
+            links = PerimeterClosure.objects.filter(ancestor=ancestors)
+        else:
+            links = PerimeterClosure.objects.filter(ancestor__in=ancestors)
+        return links.values("descendant_id")

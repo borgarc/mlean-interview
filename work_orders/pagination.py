@@ -12,30 +12,37 @@ class WorkOrderCursorPagination(CursorPagination):
     DRF's stock CursorPagination positions on the sort field alone and skips ties
     with an OFFSET capped at 1,000: past that, a run of equal due dates loops on
     the same page forever. Here the cursor holds the boundary row's (value, id) and
-    a page is `WHERE (value, id) > (cursor) ORDER BY value, id LIMIT n`, a range
-    scan on a (facility, value, id) index whatever the page number.
+    a page is `WHERE (value, id) > (cursor) ORDER BY value, id LIMIT n`: no OFFSET,
+    so with a (facility, value, id) index (#32) every page costs the same.
 
     Reuses DRF's cursor encoding (`?cursor=`) and response shape (next/previous/
-    results, no count); replaces how a page is cut.
+    results, no count); replaces how a page is cut. Both sort fields are non-null
+    datetimes, which is what the cursor position stores.
     """
 
     page_size = 50
     ordering = ("-created_at", "-id")
     orderings = {"-created_at": ordering, "due_date": ("due_date", "id")}
+    invalid_cursor_message = "Invalid cursor: follow the `next`/`previous` links as given."
 
     def get_ordering(self, request, queryset, view):
-        requested = request.query_params.get("ordering")
-        if requested is None:
-            return self.ordering
-        if requested not in self.orderings:
+        self.ordering_name = request.query_params.get("ordering", "-created_at")
+        if self.ordering_name not in self.orderings:
             raise ValidationError({"ordering": f"Use one of: {', '.join(self.orderings)}."})
-        return self.orderings[requested]
+        return self.orderings[self.ordering_name]
+
+    def decode_cursor(self, request):
+        # DRF answers 404 to an unreadable cursor; it's a bad parameter like any other.
+        try:
+            return super().decode_cursor(request)
+        except NotFound as error:
+            raise ValidationError({"cursor": self.invalid_cursor_message}) from error
 
     def paginate_queryset(self, queryset, request, view=None):
         self.request = request
         self.base_url = request.build_absolute_uri()
-        self.cursor = self.decode_cursor(request)
         sort, tie_break = self.get_ordering(request, queryset, view)
+        self.cursor = self.decode_cursor(request)
         self.sort_field = sort.lstrip("-")
         backwards = self.cursor is not None and self.cursor.reverse
         # Walking back a descending order (or forward an ascending one) means
@@ -72,14 +79,20 @@ class WorkOrderCursorPagination(CursorPagination):
         return self.encode_cursor(Cursor(0, True, self._position(self.page[0])))
 
     def _position(self, work_order):
-        return f"{getattr(work_order, self.sort_field).isoformat()}|{work_order.pk}"
+        # The ordering travels in the cursor too: a position on created_at means
+        # nothing under ?ordering=due_date.
+        value = getattr(work_order, self.sort_field).isoformat()
+        return f"{self.ordering_name}|{value}|{work_order.pk}"
 
     def _parse_position(self, position):
         try:
-            value, pk = position.split("|")
-            return datetime.fromisoformat(value), int(pk)
+            ordering_name, value, pk = position.split("|")
+            boundary = datetime.fromisoformat(value), int(pk)
         except (AttributeError, ValueError) as error:
-            raise NotFound(self.invalid_cursor_message) from error
+            raise ValidationError({"cursor": self.invalid_cursor_message}) from error
+        if ordering_name != self.ordering_name:
+            raise ValidationError({"cursor": "This cursor belongs to another ordering."})
+        return boundary
 
 
 def _flip(field):

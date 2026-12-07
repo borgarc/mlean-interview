@@ -21,7 +21,9 @@ class WorkOrderFilter(filters.FilterSet):
     own Facility: another Facility's id answers like a missing one.
     """
 
-    status = filters.MultipleChoiceFilter(choices=WorkOrder.Status.choices)
+    # distinct=False: django-filter's default SELECT DISTINCT would make Postgres
+    # deduplicate every match before the cursor's LIMIT. Nothing here joins to-many.
+    status = filters.MultipleChoiceFilter(choices=WorkOrder.Status.choices, distinct=False)
     priority = filters.ChoiceFilter(choices=WorkOrder.Priority.choices)
     assignee = filters.ModelChoiceFilter(queryset=_facility_users)
     perimeter = filters.ModelChoiceFilter(
@@ -33,5 +35,4 @@ class WorkOrderFilter(filters.FilterSet):
     created = filters.IsoDateTimeFromToRangeFilter(field_name="created_at")
 
     def filter_perimeter_and_descendants(self, queryset, name, perimeter):
-        descendants = PerimeterClosure.objects.filter(ancestor=perimeter).values("descendant_id")
-        return queryset.filter(perimeter_id__in=descendants)
+        return queryset.filter(perimeter_id__in=PerimeterClosure.descendant_ids(perimeter))

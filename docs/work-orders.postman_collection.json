@@ -409,6 +409,82 @@
           }
         },
         {
+          "name": "Recorrer todas las páginas con el cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const auth = \"Basic \" + CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(",
+                  "    pm.variables.get(\"username\") + \":\" + pm.variables.get(\"password\")));",
+                  "const seen = new Set();",
+                  "function noRepeats(page) {",
+                  "    page.results.forEach(function (wo) {",
+                  "        pm.expect(seen.has(wo.id), \"Work Order \" + wo.id + \" repetida\").to.be.false;",
+                  "        seen.add(wo.id);",
+                  "    });",
+                  "}",
+                  "const first = pm.response.json();",
+                  "pm.test(\"Página 1 sin previous ni repetidas\", function () {",
+                  "    pm.expect(first.previous).to.be.null;",
+                  "    noRepeats(first);",
+                  "});",
+                  "function follow(url, n) {",
+                  "    if (!url) { return; }",
+                  "    pm.sendRequest({url: url, method: \"GET\", header: {Authorization: auth}}, function (err, res) {",
+                  "        pm.test(\"Página \" + n + \" responde 200 sin repetidas\", function () {",
+                  "            pm.expect(err).to.be.null;",
+                  "            pm.expect(res.code).to.equal(200);",
+                  "            noRepeats(res.json());",
+                  "        });",
+                  "        follow(res.json().next, n + 1);",
+                  "    });",
+                  "}",
+                  "follow(first.next, 2);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?status=OPEN&status=IN_PROGRESS&status=COMPLETED&status=VERIFIED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "status",
+                  "value": "IN_PROGRESS"
+                },
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                },
+                {
+                  "key": "status",
+                  "value": "VERIFIED"
+                }
+              ]
+            },
+            "description": "Sigue los enlaces `next` hasta el final (con `pm.sendRequest`) y comprueba que cada página responde 200 y que ninguna Work Order sale dos veces. Los enlaces conservan los filtros y el orden de la primera petición. Un cursor solo vale con el `ordering` con el que se generó."
+          }
+        },
+        {
           "name": "Ver detalle de una Work Order",
           "event": [
             {
@@ -1063,6 +1139,158 @@
               ]
             },
             "description": "Solo `-created_at` y `due_date`."
+          }
+        },
+        {
+          "name": "Filtrar por una prioridad no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?priority=URGENTISIMA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "URGENTISIMA"
+                }
+              ]
+            },
+            "description": "Prioridades válidas: LOW, MEDIUM, HIGH, CRITICAL."
+          }
+        },
+        {
+          "name": "Filtrar por un Assignee que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?assignee=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "assignee",
+                  "value": "999999"
+                }
+              ]
+            },
+            "description": "Mismo 400 que un usuario de otra Facility: no revela si existe."
+          }
+        },
+        {
+          "name": "Filtrar por una fecha mal formada → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?due_date_after=el-lunes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "due_date_after",
+                  "value": "el-lunes"
+                }
+              ]
+            },
+            "description": "Las fechas van en ISO 8601, p. ej. `2026-12-20T00:00:00Z`."
+          }
+        },
+        {
+          "name": "Usar un cursor manipulado → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?cursor=no-es-un-cursor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "no-es-un-cursor"
+                }
+              ]
+            },
+            "description": "El cursor es opaco: hay que usar los enlaces `next`/`previous` tal cual."
           }
         }
       ]

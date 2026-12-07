@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from access.factories import make_user
 from organization.factories import make_facility, make_perimeter
 from work_orders.factories import make_work_order
-from work_orders.tests.helpers import URL, client_for, detail_url, results
+from work_orders.tests.helpers import URL, client_for, detail_url, listed_ids, results
 
 
 @pytest.fixture
@@ -25,10 +25,6 @@ def facility_tree():
         "corte": corte,
         "charcuteria": charcuteria,
     }
-
-
-def listed_ids(user):
-    return {wo["id"] for wo in results(client_for(user).get(URL))}
 
 
 @pytest.mark.django_db

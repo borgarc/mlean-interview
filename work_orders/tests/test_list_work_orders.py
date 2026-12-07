@@ -9,7 +9,7 @@ from organization.factories import make_facility, make_perimeter
 from work_orders.factories import make_work_order
 from work_orders.models import WorkOrder
 from work_orders.pagination import WorkOrderCursorPagination
-from work_orders.tests.helpers import URL, client_for, results
+from work_orders.tests.helpers import URL, client_for, detail_url, listed_ids, results
 
 
 @pytest.fixture
@@ -33,9 +33,9 @@ def walk(client, url, direction="next", max_pages=100):
     return pages
 
 
-def created_at(work_order, when):
+def backdate(work_order, created_at):
     # created_at is auto_now_add: set it afterwards to build ties and gaps.
-    WorkOrder.objects.filter(pk=work_order.pk).update(created_at=when)
+    WorkOrder.objects.filter(pk=work_order.pk).update(created_at=created_at)
     return work_order
 
 
@@ -55,10 +55,10 @@ def test_pages_go_newest_first_with_id_breaking_ties_and_previous_walks_back(
 ):
     monday = datetime(2026, 12, 7, 9, tzinfo=UTC)
     tuesday = datetime(2026, 12, 8, 9, tzinfo=UTC)
-    oldest = created_at(make_work_order(perimeter=perimeter_tree["corte"]), monday)
-    tied_low = created_at(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
-    tied_mid = created_at(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
-    tied_high = created_at(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
+    oldest = backdate(make_work_order(perimeter=perimeter_tree["corte"]), monday)
+    tied_low = backdate(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
+    tied_mid = backdate(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
+    tied_high = backdate(make_work_order(perimeter=perimeter_tree["corte"]), tuesday)
     client = client_for(administrator)
 
     forward = walk(client, URL)
@@ -107,10 +107,6 @@ def test_ordering_by_due_date_lists_each_work_order_once_when_over_a_thousand_sh
 
     listed = [pk for page in pages for pk in page]
     assert listed == sorted(WorkOrder.objects.values_list("pk", flat=True))
-
-
-def listed_ids(user, query):
-    return {wo["id"] for wo in results(client_for(user).get(f"{URL}?{query}"))}
 
 
 @pytest.mark.django_db
@@ -175,9 +171,9 @@ def test_filter_by_due_date_range(perimeter_tree, administrator):
 @pytest.mark.django_db
 def test_filter_by_creation_range(perimeter_tree, administrator):
     corte = perimeter_tree["corte"]
-    created_at(make_work_order(perimeter=corte), datetime(2026, 11, 30, 23, tzinfo=UTC))
-    in_range = created_at(make_work_order(perimeter=corte), datetime(2026, 12, 3, tzinfo=UTC))
-    created_at(make_work_order(perimeter=corte), datetime(2026, 12, 8, tzinfo=UTC))
+    backdate(make_work_order(perimeter=corte), datetime(2026, 11, 30, 23, tzinfo=UTC))
+    in_range = backdate(make_work_order(perimeter=corte), datetime(2026, 12, 3, tzinfo=UTC))
+    backdate(make_work_order(perimeter=corte), datetime(2026, 12, 8, tzinfo=UTC))
 
     listed = listed_ids(
         administrator, "created_after=2026-12-01T00:00:00Z&created_before=2026-12-07T23:59:59Z"
@@ -227,3 +223,57 @@ def test_an_invalid_filter_or_ordering_is_rejected_with_400(administrator, query
     response = client_for(administrator).get(f"{URL}?{query}")
 
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_list_filters_do_not_apply_to_the_detail(perimeter_tree, administrator):
+    work_order = make_work_order(perimeter=perimeter_tree["corte"], status=WorkOrder.Status.OPEN)
+
+    response = client_for(administrator).get(f"{detail_url(work_order)}?status=VERIFIED")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_tampered_cursor_is_rejected_with_400(administrator):
+    response = client_for(administrator).get(f"{URL}?cursor=not-a-cursor")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_a_cursor_reused_with_another_ordering_is_rejected_with_400(
+    perimeter_tree, administrator, small_pages
+):
+    for _ in range(3):
+        make_work_order(perimeter=perimeter_tree["corte"])
+    client = client_for(administrator)
+    newest_first_next = client.get(URL).json()["next"]
+
+    response = client.get(f"{newest_first_next}&ordering=due_date")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_the_cursor_links_keep_the_filters(perimeter_tree, administrator, small_pages):
+    corte = perimeter_tree["corte"]
+    oldest = make_work_order(perimeter=corte, status=WorkOrder.Status.OPEN)
+    # Past the first page's boundary: only the filter keeps it off the second page.
+    make_work_order(perimeter=corte, status=WorkOrder.Status.VERIFIED)
+    middle = make_work_order(perimeter=corte, status=WorkOrder.Status.OPEN)
+    newest = make_work_order(perimeter=corte, status=WorkOrder.Status.OPEN)
+
+    pages = walk(client_for(administrator), f"{URL}?status=OPEN")
+
+    assert pages == [[newest.pk, middle.pk], [oldest.pk]]
+
+
+@pytest.mark.django_db
+def test_newest_first_can_also_be_asked_for_explicitly(perimeter_tree, administrator):
+    older = make_work_order(perimeter=perimeter_tree["corte"])
+    newer = make_work_order(perimeter=perimeter_tree["corte"])
+
+    listed = results(client_for(administrator).get(f"{URL}?ordering=-created_at"))
+
+    assert [wo["id"] for wo in listed] == [newer.pk, older.pk]

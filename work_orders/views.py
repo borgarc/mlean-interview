@@ -25,6 +25,13 @@ class WorkOrderViewSet(
     def get_queryset(self):
         return visible_work_orders(self.request.user)
 
+    def filter_queryset(self, queryset):
+        # The filters belong to the list. DRF also runs them in get_object(), where
+        # ?status=VERIFIED would turn an OPEN Work Order's detail into a 404.
+        if self.action != "list":
+            return queryset
+        return super().filter_queryset(queryset)
+
     def check_object_permissions(self, request, obj):
         # Runs inside get_object(): after the visibility filter (out of scope → 404)
         # and before the body is validated, so a non-Manager always gets 403.

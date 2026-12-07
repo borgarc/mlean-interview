@@ -19,3 +19,8 @@ def results(response):
     """The Work Orders of a list page (the body is a cursor page)."""
     assert response.status_code == 200, response.json()
     return response.json()["results"]
+
+
+def listed_ids(user, query=""):
+    """Ids on the first list page the user gets, with an optional query string."""
+    return {wo["id"] for wo in results(client_for(user).get(f"{URL}?{query}"))}
