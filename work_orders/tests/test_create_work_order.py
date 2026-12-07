@@ -155,3 +155,29 @@ def test_perimeter_of_another_facility_is_rejected_as_if_it_did_not_exist(perime
     assert missing.json()["perimeter"] == [
         f'Invalid pk "{envasado.pk + 1000}" - object does not exist.'
     ]
+
+
+@pytest.mark.django_db
+def test_assignee_of_another_facility_is_rejected_on_creation(perimeter_tree):
+    manager = make_user(
+        facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
+    )
+    outsider = make_user(facility=make_facility(name="Campofrío Torrijos"))
+
+    response = client_for(manager).post(
+        URL, payload(perimeter_tree["corte"], assignee=outsider.pk), format="json"
+    )
+
+    assert response.status_code == 400
+    assert "assignee" in response.json()
+    assert client_for(manager).get(URL).json() == []
+
+
+@pytest.mark.django_db
+def test_administrator_creates_in_any_perimeter_of_their_facility(perimeter_tree):
+    administrator = make_user(facility=perimeter_tree["facility"], is_facility_admin=True)
+
+    response = client_for(administrator).post(URL, payload(perimeter_tree["corte"]), format="json")
+
+    assert response.status_code == 201
+    assert response.json()["creator"] == administrator.pk
