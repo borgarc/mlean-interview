@@ -4,7 +4,7 @@ import pytest
 
 from access.factories import make_user
 from work_orders.factories import make_work_order
-from work_orders.tests.helpers import URL, client_for, detail_url
+from work_orders.tests.helpers import URL, client_for, detail_url, results
 
 
 @pytest.mark.django_db
@@ -19,7 +19,7 @@ def test_manager_removes_an_open_work_order(perimeter_tree):
 
     assert response.status_code == 204
     assert client.get(detail_url(work_order)).status_code == 404
-    assert client.get(URL).json() == []
+    assert results(client.get(URL)) == []
 
 
 @pytest.mark.django_db

@@ -13,3 +13,9 @@ def client_for(user):
     client = APIClient()
     client.force_authenticate(user)
     return client
+
+
+def results(response):
+    """The Work Orders of a list page (the body is a cursor page)."""
+    assert response.status_code == 200, response.json()
+    return response.json()["results"]

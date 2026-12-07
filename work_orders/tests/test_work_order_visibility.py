@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from access.factories import make_user
 from organization.factories import make_facility, make_perimeter
 from work_orders.factories import make_work_order
-from work_orders.tests.helpers import URL, client_for, detail_url
+from work_orders.tests.helpers import URL, client_for, detail_url, results
 
 
 @pytest.fixture
@@ -28,9 +28,7 @@ def facility_tree():
 
 
 def listed_ids(user):
-    response = client_for(user).get(URL)
-    assert response.status_code == 200
-    return {wo["id"] for wo in response.json()}
+    return {wo["id"] for wo in results(client_for(user).get(URL))}
 
 
 @pytest.mark.django_db
@@ -65,9 +63,9 @@ def test_roles_on_several_ancestors_and_assignment_list_each_work_order_once(fac
     )
     in_corte = make_work_order(perimeter=facility_tree["corte"], assignee=user)
 
-    response = client_for(user).get(URL)
+    listed = results(client_for(user).get(URL))
 
-    assert [wo["id"] for wo in response.json()] == [in_corte.pk]
+    assert [wo["id"] for wo in listed] == [in_corte.pk]
 
 
 @pytest.mark.django_db

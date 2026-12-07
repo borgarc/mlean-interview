@@ -1,8 +1,11 @@
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from access.permissions import can_manage_perimeter, visible_work_orders
+from work_orders.filters import WorkOrderFilter
 from work_orders.models import WorkOrder
+from work_orders.pagination import WorkOrderCursorPagination
 from work_orders.serializers import WorkOrderSerializer
 
 
@@ -15,9 +18,12 @@ class WorkOrderViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = WorkOrderSerializer
+    pagination_class = WorkOrderCursorPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = WorkOrderFilter
 
     def get_queryset(self):
-        return visible_work_orders(self.request.user).order_by("-created_at", "-id")
+        return visible_work_orders(self.request.user)
 
     def check_object_permissions(self, request, obj):
         # Runs inside get_object(): after the visibility filter (out of scope → 404)
