@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from access.permissions import can_manage_perimeter, can_move_work_order, visible_work_orders
+from access.permissions import can_manage_perimeter, visible_work_orders
 from work_orders.filters import WorkOrderFilter
 from work_orders.models import WorkOrder
 from work_orders.pagination import WorkOrderCursorPagination
@@ -16,7 +16,7 @@ from work_orders.serializers import (
     WorkOrderSerializer,
     WorkOrderTableSerializer,
 )
-from work_orders.state_machine import is_allowed
+from work_orders.state_machine import transition_rule
 
 # ?view= → the read-only serializer that draws it (list, the default, has no joins).
 SERIALIZER_BY_VIEW = {
@@ -26,9 +26,14 @@ SERIALIZER_BY_VIEW = {
 }
 # Actions that draw Work Orders with ?view; writes keep WorkOrderSerializer.
 READ_ACTIONS = ("list", "retrieve")
+# Actions that only a Manager of the Work Order's Perimeter (or the Administrator) may run.
+EDIT_ACTIONS = ("update", "partial_update", "destroy")
 # Actions that check the Work Order's status and then write it: they lock its row
 # so a concurrent write can't change the status between the check and the write.
-LOCKING_ACTIONS = ("transitions", "update", "partial_update", "destroy")
+# Each one runs in @transaction.atomic; without it Django refuses the locking query
+# (TransactionManagementError). Most tests run inside a transaction and wouldn't
+# notice a missing one: the transaction=True tests in test_concurrency.py do.
+LOCKING_ACTIONS = (*EDIT_ACTIONS, "transitions")
 
 
 class WorkOrderViewSet(
@@ -75,7 +80,7 @@ class WorkOrderViewSet(
         # Runs inside get_object(): after the visibility filter (out of scope → 404)
         # and before the body is validated, so a non-Manager always gets 403.
         super().check_object_permissions(request, obj)
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in EDIT_ACTIONS:
             self._require_manager(obj.perimeter)
 
     def perform_create(self, serializer):
@@ -104,19 +109,26 @@ class WorkOrderViewSet(
     @transaction.atomic
     def transitions(self, request, pk=None):
         """POST /work-orders/{id}/transitions/: creating a Transition is what
-        changes the Work Order's status."""
-        work_order = self.get_object()
+        changes the Work Order's status.
+
+        Checked in the order of the spec: the Transition exists (400), then the
+        actor (403), then its requirements (400). Unlike an edit, the actor is
+        checked after the body, because who may act depends on the Transition."""
+        work_order = self.get_object()  # locked: the status can't change under us
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         to_status = serializer.validated_data["to_status"]
-        if not is_allowed(work_order.status, to_status):
+        rule = transition_rule(work_order.status, to_status)
+        if rule is None:
             raise ValidationError(
                 {"to_status": [f"A Work Order cannot go from {work_order.status} to {to_status}."]}
             )
-        if not can_move_work_order(request.user, work_order):
-            raise PermissionDenied("Only its Assignee, a Manager or the Administrator can move it.")
-        if to_status == WorkOrder.Status.IN_PROGRESS and work_order.assignee_id is None:
-            raise ValidationError({"assignee": ["A Work Order needs an Assignee to start."]})
+        if not rule.actor(request.user, work_order):
+            raise PermissionDenied(
+                f"You cannot move this Work Order from {work_order.status} to {to_status}."
+            )
+        if rule.requires_assignee and work_order.assignee_id is None:
+            raise ValidationError({"assignee": ["This Transition needs an Assignee."]})
         serializer.save(work_order=work_order, from_status=work_order.status, user=request.user)
         work_order.status = to_status
         work_order.save(update_fields=["status", "updated_at"])

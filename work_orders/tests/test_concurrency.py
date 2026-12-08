@@ -14,7 +14,7 @@ from django.db import connection, connections, transaction
 
 from access.factories import make_user
 from work_orders.factories import make_work_order
-from work_orders.tests.helpers import client_for, detail_url, transitions_url
+from work_orders.tests.helpers import client_for, detail_url, post_transition
 
 
 def send_in_thread(request):
@@ -62,12 +62,10 @@ def test_two_concurrent_transitions_do_not_both_start_the_work_order(perimeter_t
     )
     work_order = make_work_order(perimeter=perimeter_tree["corte"], assignee=assignee)
 
-    def start(user):
-        return lambda: client_for(user).post(
-            transitions_url(work_order), {"to_status": "IN_PROGRESS"}, format="json"
-        )
-
-    first, second = race(start(assignee), start(manager))
+    first, second = race(
+        lambda: post_transition(assignee, work_order, "IN_PROGRESS"),
+        lambda: post_transition(manager, work_order, "IN_PROGRESS"),
+    )
 
     assert first.status_code == 201
     # B re-reads the row once A commits: it is no longer OPEN.
@@ -84,9 +82,7 @@ def test_an_edit_during_a_transition_does_not_undo_the_status(perimeter_tree):
     work_order = make_work_order(perimeter=perimeter_tree["corte"], assignee=assignee)
 
     first, second = race(
-        lambda: client_for(assignee).post(
-            transitions_url(work_order), {"to_status": "IN_PROGRESS"}, format="json"
-        ),
+        lambda: post_transition(assignee, work_order, "IN_PROGRESS"),
         lambda: client_for(manager).patch(
             detail_url(work_order), {"description": "Afilar la cuchilla"}, format="json"
         ),
@@ -100,7 +96,7 @@ def test_an_edit_during_a_transition_does_not_undo_the_status(perimeter_tree):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_work_order_started_during_a_delete_is_not_removed(perimeter_tree):
+def test_a_work_order_started_during_a_removal_is_kept(perimeter_tree):
     manager = make_user(
         facility=perimeter_tree["facility"], manager_of=[perimeter_tree["loncheados"]]
     )
@@ -108,9 +104,7 @@ def test_a_work_order_started_during_a_delete_is_not_removed(perimeter_tree):
     work_order = make_work_order(perimeter=perimeter_tree["corte"], assignee=assignee)
 
     first, second = race(
-        lambda: client_for(assignee).post(
-            transitions_url(work_order), {"to_status": "IN_PROGRESS"}, format="json"
-        ),
+        lambda: post_transition(assignee, work_order, "IN_PROGRESS"),
         lambda: client_for(manager).delete(detail_url(work_order)),
     )
 
@@ -129,9 +123,7 @@ def test_a_work_order_started_during_an_edit_keeps_its_assignee(perimeter_tree):
     work_order = make_work_order(perimeter=perimeter_tree["corte"], assignee=assignee)
 
     first, second = race(
-        lambda: client_for(assignee).post(
-            transitions_url(work_order), {"to_status": "IN_PROGRESS"}, format="json"
-        ),
+        lambda: post_transition(assignee, work_order, "IN_PROGRESS"),
         lambda: client_for(manager).patch(
             detail_url(work_order), {"assignee": None}, format="json"
         ),
