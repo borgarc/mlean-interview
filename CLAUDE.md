@@ -16,4 +16,9 @@ Single-context: `GLOSSARY.md` + `docs/adr/` en la raíz. See `docs/agents/domain
 
 ## Colección de Postman
 
-Si un cambio toca la API (endpoint, método, campo, código de respuesta o permisos), actualiza `docs/work-orders.postman_collection.json` en el mismo PR: cada caso nuevo lleva una petición con descripción y un test de su código de respuesta. Está hecho cuando la colección, ejecutada en orden contra la app levantada (`docker compose up`), pasa todos sus tests.
+Cuando un cambio toca la API (endpoint, método, campo, código de respuesta o permisos), `docs/work-orders.postman_collection.json` se actualiza en una rama y un PR propios, después del merge:
+
+1. El PR del cambio de API deja la colección intacta; al ofrecerlo, avisa de que su actualización queda pendiente.
+2. Cuando el usuario confirme el merge, crea desde `main` actualizado la rama `docs/postman-<nº ticket>`.
+3. Cada caso nuevo lleva una petición con descripción y un test de su código de respuesta.
+4. Está hecho cuando la colección, ejecutada en orden contra la app levantada (`docker compose up`), pasa todos sus tests. Sin Node en el host, con newman en Docker: `docker run --rm --network host -v "$PWD/docs:/etc/newman" postman/newman:6-alpine run work-orders.postman_collection.json --env-var …` (las variables de la colección, con usuarios e ids de la BD de dev).
