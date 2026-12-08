@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from access.models import User
 from organization.models import Perimeter
-from work_orders.models import WorkOrder
+from work_orders.models import Transition, WorkOrder
 
 
 class WorkOrderSerializer(serializers.ModelSerializer):
@@ -106,3 +106,13 @@ class WorkOrderExpandedSerializer(WorkOrderTableSerializer):
 
     class Meta(WorkOrderTableSerializer.Meta):
         fields = [*WorkOrderTableSerializer.Meta.fields, "perimeter", "creator", "assignee"]
+
+
+class TransitionSerializer(serializers.ModelSerializer):
+    """A Transition: the body only chooses where to go and why; the origin,
+    the user and the date are set by the server."""
+
+    class Meta:
+        model = Transition
+        fields = ["id", "from_status", "to_status", "user", "comment", "created_at"]
+        read_only_fields = ["from_status", "user", "created_at"]

@@ -69,3 +69,32 @@ class WorkOrder(SoftDeleteModel):
     def save(self, *args, **kwargs):
         self.facility_id = self.perimeter.facility_id
         super().save(*args, **kwargs)
+
+
+class Transition(models.Model):
+    """A change of a Work Order's status: from where, to where, who and when.
+    Append-only: it is the history of the Work Order."""
+
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.PROTECT, related_name="transitions")
+    from_status = models.CharField(max_length=16, choices=Status.choices)
+    to_status = models.CharField(max_length=16, choices=Status.choices)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transitions"
+    )
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(from_status__in=Status.values),
+                name="transition_valid_from_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(to_status__in=Status.values),
+                name="transition_valid_to_status",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.work_order_id}: {self.from_status} → {self.to_status}"
