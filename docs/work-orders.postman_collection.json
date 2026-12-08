@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "mPS · Work Orders",
-    "description": "Peticiones de la API de Work Orders.\n\nLos valores por defecto de las variables son los de la BD de desarrollo (usuarios postman-manager, postman-operator y postman-assignee; contraseña = usuario; Perimeter Corte = 2; Assignee = 4). En otra instalación hay que cambiarlos.\n\nPreparación (Django admin, http://localhost:8000/admin/):\n1. Una Facility con al menos un Perimeter → `perimeterId`.\n2. Un usuario Manager de ese Perimeter (o de un ancestro) → `username` / `password`.\n3. Un usuario Operator de ese Perimeter → `operatorUsername` / `operatorPassword`.\n4. Un usuario de la misma Facility para asignar → `assigneeId`.\n\nAutenticación: Basic Auth (la que trae DRF por defecto). Por defecto se usa el Manager; las peticiones «como Operator» la sobrescriben.\n\nEjecutando la colección en orden (Run collection) todas las peticiones pasan su test: «Crear» guarda el id en `workOrderId` para las siguientes.",
+    "description": "Peticiones de la API de Work Orders.\n\nLos valores por defecto de las variables son los de la BD de desarrollo (usuarios postman-manager, postman-operator y postman-assignee; contraseña = usuario; Perimeter Corte = 2; Assignee = 4). En otra instalación hay que cambiarlos.\n\nPreparación (Django admin, http://localhost:8000/admin/):\n1. Una Facility con al menos un Perimeter → `perimeterId`.\n2. Un usuario Manager de ese Perimeter (o de un ancestro) → `username` / `password`.\n3. Un usuario Operator de ese Perimeter → `operatorUsername` / `operatorPassword`.\n4. Un usuario de la misma Facility para asignar → `assigneeId` / `assigneeUsername` / `assigneePassword`.\n\nAutenticación: Basic Auth (la que trae DRF por defecto). Por defecto se usa el Manager; las peticiones «como Operator» o «como Assignee» la sobrescriben.\n\nEjecutando la colección en orden (Run collection) todas las peticiones pasan su test: «Crear» guarda el id en `workOrderId` para las siguientes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -39,6 +39,14 @@
     {
       "key": "operatorPassword",
       "value": "postman-operator"
+    },
+    {
+      "key": "assigneeUsername",
+      "value": "postman-assignee"
+    },
+    {
+      "key": "assigneePassword",
+      "value": "postman-assignee"
     },
     {
       "key": "perimeterId",
@@ -1612,6 +1620,536 @@
               ]
             },
             "description": "También en el detalle. El 400 sale antes de buscar la Work Order, así que no revela si existe."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transitions",
+      "description": "`POST /api/work-orders/{id}/transitions/` con `{to_status, comment}`. Las peticiones van en orden: cada una parte del estado en que dejó la Work Order la anterior.",
+      "item": [
+        {
+          "name": "Crear Work Order para Transitions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "// Only a created Work Order has an id: a failed create keeps the previous one.",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ]
+            },
+            "description": "Crea una Work Order OPEN con Assignee (como Manager) para recorrer su ciclo de vida y guarda su id en `workOrderId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"assignee\": \"{{assigneeId}}\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mover como Operator → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "Solo pueden mover una Work Order su Assignee, un Manager del Perimeter o de un ancestro y el Administrator. Un Operator que no es el Assignee recibe 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operatorUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operatorPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Saltar un estado (OPEN → COMPLETED) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "No se puede saltar un estado: OPEN solo pasa a IN_PROGRESS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"COMPLETED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado destino no válido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "`to_status` tiene que ser uno de OPEN, IN_PROGRESS, COMPLETED o VERIFIED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"CERRADA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empezar como Assignee (OPEN → IN_PROGRESS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Transition OPEN → IN_PROGRESS\", function () {",
+                  "    const transition = pm.response.json();",
+                  "    pm.expect(transition.from_status).to.eql(\"OPEN\");",
+                  "    pm.expect(transition.to_status).to.eql(\"IN_PROGRESS\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "Crear la Transition es lo que cambia el estado. Responde con la Transition: from_status, to_status, user, comment y created_at. El comentario es opcional. Empezar exige que la Work Order tenga Assignee.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"IN_PROGRESS\",\n  \"comment\": \"Empiezo con la cuchilla\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{assigneeUsername}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{assigneePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Completar como Manager (IN_PROGRESS → COMPLETED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Transition IN_PROGRESS → COMPLETED\", function () {",
+                  "    const transition = pm.response.json();",
+                  "    pm.expect(transition.from_status).to.eql(\"IN_PROGRESS\");",
+                  "    pm.expect(transition.to_status).to.eql(\"COMPLETED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "Un Manager del Perimeter (o de un ancestro) puede mover el estado aunque no sea el Assignee.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"COMPLETED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Volver atrás (COMPLETED → OPEN) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "Una Work Order nunca vuelve a OPEN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"OPEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear Work Order sin Assignee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "// Only a created Work Order has an id: a failed create keeps the previous one.",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ]
+            },
+            "description": "Crea una Work Order OPEN sin Assignee (como Manager) y guarda su id en `workOrderId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perimeter\": \"{{perimeterId}}\",\n  \"description\": \"Cambiar la cuchilla de la loncheadora\",\n  \"priority\": \"HIGH\",\n  \"due_date\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empezar sin Assignee → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "OPEN → IN_PROGRESS exige un Assignee: hay que asignarla antes (PATCH).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mover una Work Order que no existe → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/999999/transitions/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "999999",
+                "transitions",
+                ""
+              ]
+            },
+            "description": "Una Work Order inexistente y una fuera del ámbito del usuario responden igual (404), para no revelar que existe.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]
