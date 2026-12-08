@@ -20,9 +20,10 @@ def visible_work_orders(user: User) -> QuerySet[WorkOrder]:
     if user.is_facility_admin:
         return facility_work_orders
     # Subquery rather than a join, so a user with roles on several ancestors
-    # of the same Perimeter doesn't get duplicated rows.
-    visible_perimeters = PerimeterClosure.objects.filter(ancestor__roles__user=user).values(
-        "descendant_id"
+    # of the same Perimeter doesn't get duplicated rows. all_objects: a role on a
+    # removed Perimeter still counts, as before (pending decision).
+    visible_perimeters = PerimeterClosure.descendant_ids(
+        Perimeter.all_objects.filter(roles__user=user)
     )
     return facility_work_orders.filter(Q(perimeter_id__in=visible_perimeters) | Q(assignee=user))
 

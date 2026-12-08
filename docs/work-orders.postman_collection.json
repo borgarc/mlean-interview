@@ -67,6 +67,10 @@
                 "exec": [
                   "pm.test(\"Responde 200\", function () {",
                   "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Es una página de cursor sin count\", function () {",
+                  "    const page = pm.response.json();",
+                  "    pm.expect(page).to.have.all.keys(\"next\", \"previous\", \"results\");",
                   "});"
                 ]
               }
@@ -82,10 +86,11 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
-            "description": "Work Orders visibles para el usuario: toda la Facility si es Administrator; si no, las de los Perimeters donde tiene rol y sus descendientes, más las que tiene asignadas como Assignee. Las eliminadas no salen."
+            "description": "Work Orders visibles para el usuario: toda la Facility si es Administrator; si no, las de los Perimeters donde tiene rol y sus descendientes, más las que tiene asignadas como Assignee. Las eliminadas no salen.\n\nPaginación por cursor, de 50 en 50: la respuesta es `{next, previous, results}`, sin `count`. `next`/`previous` son URLs completas (con `?cursor=`) o `null`. Orden por defecto: `-created_at` (más reciente primero), con id como desempate."
           }
         },
         {
@@ -119,7 +124,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "Requiere ser Manager del Perimeter o de un ancestro, o Administrator. El estado (OPEN) y el Creator (el usuario autenticado) los pone el servidor. El Assignee es opcional y tiene que ser de la misma Facility. Guarda el id en `workOrderId`.",
@@ -132,6 +138,350 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Filtrar por varios estados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Incluye la Work Order creada (OPEN)\", function () {",
+                  "    const ids = pm.response.json().results.map(wo => wo.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"workOrderId\")));",
+                  "});",
+                  "pm.test(\"Solo OPEN o IN_PROGRESS\", function () {",
+                  "    pm.response.json().results.forEach(wo =>",
+                  "        pm.expect([\"OPEN\", \"IN_PROGRESS\"]).to.include(wo.status));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?status=OPEN&status=IN_PROGRESS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "status",
+                  "value": "IN_PROGRESS"
+                }
+              ]
+            },
+            "description": "`status` admite varios valores (OPEN, IN_PROGRESS, COMPLETED, VERIFIED). Como todos los filtros, se aplica sobre lo que el usuario ya puede ver: nunca amplía su ámbito."
+          }
+        },
+        {
+          "name": "Filtrar por prioridad y Assignee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Incluye la Work Order creada\", function () {",
+                  "    const ids = pm.response.json().results.map(wo => wo.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"workOrderId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?priority=HIGH&assignee={{assigneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "HIGH"
+                },
+                {
+                  "key": "assignee",
+                  "value": "{{assigneeId}}"
+                }
+              ]
+            },
+            "description": "`priority` (un valor) y `assignee` (id de un usuario de la misma Facility). Se pueden combinar."
+          }
+        },
+        {
+          "name": "Filtrar por Perimeter (con descendientes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Incluye la Work Order creada\", function () {",
+                  "    const ids = pm.response.json().results.map(wo => wo.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"workOrderId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?perimeter={{perimeterId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "perimeter",
+                  "value": "{{perimeterId}}"
+                }
+              ]
+            },
+            "description": "Incluye las Work Orders del Perimeter y de todos sus descendientes (p. ej. Loncheados trae también las de Ibéricos y Corte). Solo admite Perimeters de la Facility del usuario."
+          }
+        },
+        {
+          "name": "Filtrar por rango de fecha límite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Incluye la Work Order creada\", function () {",
+                  "    const ids = pm.response.json().results.map(wo => wo.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"workOrderId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?due_date_after=2026-12-20T00:00:00Z&due_date_before=2026-12-20T23:59:59Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "due_date_after",
+                  "value": "2026-12-20T00:00:00Z"
+                },
+                {
+                  "key": "due_date_before",
+                  "value": "2026-12-20T23:59:59Z"
+                }
+              ]
+            },
+            "description": "Fechas ISO 8601, ambos extremos incluidos. Se puede indicar solo uno."
+          }
+        },
+        {
+          "name": "Filtrar por rango de creación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Incluye la Work Order creada\", function () {",
+                  "    const ids = pm.response.json().results.map(wo => wo.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"workOrderId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?created_after=2026-01-01T00:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "created_after",
+                  "value": "2026-01-01T00:00:00Z"
+                }
+              ]
+            },
+            "description": "`created_after`/`created_before`, fechas ISO 8601, ambos extremos incluidos."
+          }
+        },
+        {
+          "name": "Ordenar por fecha límite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Fecha límite ascendente\", function () {",
+                  "    const dates = pm.response.json().results.map(wo => Date.parse(wo.due_date));",
+                  "    dates.slice(1).forEach((d, i) => pm.expect(d).to.be.at.least(dates[i]));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?ordering=due_date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "due_date"
+                }
+              ]
+            },
+            "description": "La alternativa al orden por defecto: fecha límite más próxima primero, con id como desempate. Valores admitidos: `-created_at` (por defecto) y `due_date`."
+          }
+        },
+        {
+          "name": "Recorrer todas las páginas con el cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const auth = \"Basic \" + CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(",
+                  "    pm.variables.get(\"username\") + \":\" + pm.variables.get(\"password\")));",
+                  "const seen = new Set();",
+                  "function noRepeats(page) {",
+                  "    page.results.forEach(function (wo) {",
+                  "        pm.expect(seen.has(wo.id), \"Work Order \" + wo.id + \" repetida\").to.be.false;",
+                  "        seen.add(wo.id);",
+                  "    });",
+                  "}",
+                  "const first = pm.response.json();",
+                  "pm.test(\"Página 1 sin previous ni repetidas\", function () {",
+                  "    pm.expect(first.previous).to.be.null;",
+                  "    noRepeats(first);",
+                  "});",
+                  "function follow(url, n) {",
+                  "    if (!url) { return; }",
+                  "    pm.sendRequest({url: url, method: \"GET\", header: {Authorization: auth}}, function (err, res) {",
+                  "        pm.test(\"Página \" + n + \" responde 200 sin repetidas\", function () {",
+                  "            pm.expect(err).to.be.null;",
+                  "            pm.expect(res.code).to.equal(200);",
+                  "            noRepeats(res.json());",
+                  "        });",
+                  "        follow(res.json().next, n + 1);",
+                  "    });",
+                  "}",
+                  "follow(first.next, 2);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?status=OPEN&status=IN_PROGRESS&status=COMPLETED&status=VERIFIED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "status",
+                  "value": "IN_PROGRESS"
+                },
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                },
+                {
+                  "key": "status",
+                  "value": "VERIFIED"
+                }
+              ]
+            },
+            "description": "Sigue los enlaces `next` hasta el final (con `pm.sendRequest`) y comprueba que cada página responde 200 y que ninguna Work Order sale dos veces. Los enlaces conservan los filtros y el orden de la primera petición. Un cursor solo vale con el `ordering` con el que se generó."
           }
         },
         {
@@ -160,7 +510,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "404 si no existe, está eliminada o queda fuera del ámbito del usuario."
@@ -197,7 +548,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "Edición parcial. Solo se pueden cambiar description, priority, assignee y due_date; status, perimeter y creator se ignoran. Una Work Order VERIFIED no se edita (400) y una IN_PROGRESS o COMPLETED no puede quedarse sin Assignee (400).",
@@ -243,7 +595,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "Edición completa: description, priority y due_date son obligatorios. El perimeter se envía pero se ignora (una Work Order no cambia de Perimeter).",
@@ -284,7 +637,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "Soft delete: rellena date_removed y la fila se conserva. Solo en OPEN; en IN_PROGRESS, COMPLETED o VERIFIED responde 400."
@@ -321,7 +675,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "Tras «Eliminar Work Order», la misma Work Order ya no se encuentra."
@@ -352,7 +707,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "DRF responde 403 y no 401 porque su primera clase de autenticación (sesión) no envía cabecera WWW-Authenticate.",
@@ -391,7 +747,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "Prioridades válidas: LOW, MEDIUM, HIGH, CRITICAL.",
@@ -436,7 +793,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "Un Perimeter de otra Facility da exactamente el mismo error, para no revelar que existe.",
@@ -481,7 +839,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "El Operator solo tiene lectura.",
@@ -542,7 +901,8 @@
               ],
               "path": [
                 "api",
-                "work-orders"
+                "work-orders",
+                ""
               ]
             },
             "description": "Crea una Work Order nueva (como Manager) para las peticiones siguientes y guarda su id en `workOrderId`.",
@@ -588,7 +948,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "El permiso se comprueba antes que el cuerpo: aunque la prioridad no sea válida, un Operator recibe 403 y no 400.",
@@ -644,7 +1005,8 @@
               "path": [
                 "api",
                 "work-orders",
-                "{{workOrderId}}"
+                "{{workOrderId}}",
+                ""
               ]
             },
             "description": "Solo un Manager del Perimeter o de un ancestro, o el Administrator, puede eliminar.",
@@ -663,6 +1025,272 @@
                 }
               ]
             }
+          }
+        },
+        {
+          "name": "Filtrar por un estado no válido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?status=PENDIENTE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDIENTE"
+                }
+              ]
+            },
+            "description": "Un valor de filtro no válido es un error, no una lista vacía."
+          }
+        },
+        {
+          "name": "Filtrar por un Perimeter que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?perimeter=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "perimeter",
+                  "value": "999999"
+                }
+              ]
+            },
+            "description": "Mismo 400 que un Perimeter de otra Facility: no revela si existe."
+          }
+        },
+        {
+          "name": "Ordenar por un campo no permitido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?ordering=priority",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "priority"
+                }
+              ]
+            },
+            "description": "Solo `-created_at` y `due_date`."
+          }
+        },
+        {
+          "name": "Filtrar por una prioridad no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?priority=URGENTISIMA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "URGENTISIMA"
+                }
+              ]
+            },
+            "description": "Prioridades válidas: LOW, MEDIUM, HIGH, CRITICAL."
+          }
+        },
+        {
+          "name": "Filtrar por un Assignee que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?assignee=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "assignee",
+                  "value": "999999"
+                }
+              ]
+            },
+            "description": "Mismo 400 que un usuario de otra Facility: no revela si existe."
+          }
+        },
+        {
+          "name": "Filtrar por una fecha mal formada → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?due_date_after=el-lunes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "due_date_after",
+                  "value": "el-lunes"
+                }
+              ]
+            },
+            "description": "Las fechas van en ISO 8601, p. ej. `2026-12-20T00:00:00Z`."
+          }
+        },
+        {
+          "name": "Usar un cursor manipulado → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?cursor=no-es-un-cursor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "no-es-un-cursor"
+                }
+              ]
+            },
+            "description": "El cursor es opaco: hay que usar los enlaces `next`/`previous` tal cual."
           }
         }
       ]

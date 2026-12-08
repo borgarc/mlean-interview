@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from access.factories import make_user
 from organization.factories import make_facility, make_perimeter
-from work_orders.tests.helpers import URL, client_for
+from work_orders.tests.helpers import URL, client_for, results
 
 
 def payload(perimeter, **overrides):
@@ -29,10 +29,9 @@ def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(perime
     created = client.post(URL, payload(perimeter_tree["corte"]), format="json")
 
     assert created.status_code == 201
-    listed = client.get(URL)
-    assert listed.status_code == 200
-    assert [wo["id"] for wo in listed.json()] == [created.json()["id"]]
-    work_order = listed.json()[0]
+    listed = results(client.get(URL))
+    assert [wo["id"] for wo in listed] == [created.json()["id"]]
+    work_order = listed[0]
     assert work_order["perimeter"] == perimeter_tree["corte"].pk
     assert work_order["description"] == "Cambiar la cuchilla de la loncheadora"
     assert work_order["priority"] == "HIGH"
@@ -49,7 +48,7 @@ def test_manager_cannot_create_work_order_in_an_ancestor(perimeter_tree):
     response = client_for(manager).post(URL, payload(perimeter_tree["loncheados"]), format="json")
 
     assert response.status_code == 403
-    assert client_for(manager).get(URL).json() == []
+    assert results(client_for(manager).get(URL)) == []
 
 
 @pytest.mark.django_db
@@ -93,7 +92,7 @@ def test_manager_can_set_an_assignee_on_creation(perimeter_tree):
     )
 
     assert response.status_code == 201
-    assert client_for(manager).get(URL).json()[0]["assignee"] == assignee.pk
+    assert results(client_for(manager).get(URL))[0]["assignee"] == assignee.pk
 
 
 @pytest.mark.django_db
@@ -153,7 +152,7 @@ def test_assignee_of_another_facility_is_rejected_on_creation(perimeter_tree):
 
     assert response.status_code == 400
     assert "assignee" in response.json()
-    assert client_for(manager).get(URL).json() == []
+    assert results(client_for(manager).get(URL)) == []
 
 
 @pytest.mark.django_db
