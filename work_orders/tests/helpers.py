@@ -29,3 +29,14 @@ def results(response):
 def listed_ids(user, query=""):
     """Ids on the first list page the user gets, with an optional query string."""
     return {wo["id"] for wo in results(client_for(user).get(f"{URL}?{query}"))}
+
+
+def transitions_url(work_order):
+    return f"{URL}{work_order.pk}/transitions/"
+
+
+def post_transition(user, work_order, to_status, **body):
+    """The user asks to move the Work Order to `to_status`."""
+    return client_for(user).post(
+        transitions_url(work_order), {"to_status": to_status, **body}, format="json"
+    )

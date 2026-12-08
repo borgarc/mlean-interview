@@ -40,3 +40,9 @@ def can_manage_perimeter(user: User, perimeter: Perimeter) -> bool:
         role=PerimeterRole.Role.MANAGER,
         perimeter__descendant_links__descendant=perimeter,
     ).exists()
+
+
+def can_move_work_order(user: User, work_order: WorkOrder) -> bool:
+    """True if the user can move the Work Order along its lifecycle: its
+    Assignee, a Manager of its Perimeter or of an ancestor, or the Administrator."""
+    return work_order.assignee_id == user.pk or can_manage_perimeter(user, work_order.perimeter)
