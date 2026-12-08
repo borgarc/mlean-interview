@@ -17,11 +17,6 @@ def small_pages(monkeypatch):
     monkeypatch.setattr(WorkOrderCursorPagination, "page_size", 2)
 
 
-@pytest.fixture
-def administrator(perimeter_tree):
-    return make_user(facility=perimeter_tree["facility"], is_facility_admin=True)
-
-
 def walk(client, url, direction="next", max_pages=100):
     """Follow the cursor links from `url`; return the ids of every page in order."""
     pages = []

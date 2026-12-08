@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from access.factories import make_user
 from organization.factories import make_facility, make_perimeter
-from work_orders.tests.helpers import URL, client_for, results
+from work_orders.tests.helpers import URL, client_for, list_url, results
 
 
 def payload(perimeter, **overrides):
@@ -29,14 +29,14 @@ def test_manager_creates_work_order_in_descendant_and_sees_it_in_the_list(perime
     created = client.post(URL, payload(perimeter_tree["corte"]), format="json")
 
     assert created.status_code == 201
-    listed = results(client.get(URL))
+    listed = results(client.get(list_url(view="expanded")))
     assert [wo["id"] for wo in listed] == [created.json()["id"]]
     work_order = listed[0]
-    assert work_order["perimeter"] == perimeter_tree["corte"].pk
+    assert work_order["perimeter"]["id"] == perimeter_tree["corte"].pk
     assert work_order["description"] == "Cambiar la cuchilla de la loncheadora"
     assert work_order["priority"] == "HIGH"
     assert work_order["status"] == "OPEN"
-    assert work_order["creator"] == manager.pk
+    assert work_order["creator"]["id"] == manager.pk
     assert work_order["assignee"] is None
     assert datetime.fromisoformat(work_order["due_date"]) == datetime(2026, 12, 20, 10, tzinfo=UTC)
 
@@ -92,7 +92,8 @@ def test_manager_can_set_an_assignee_on_creation(perimeter_tree):
     )
 
     assert response.status_code == 201
-    assert results(client_for(manager).get(URL))[0]["assignee"] == assignee.pk
+    listed = results(client_for(manager).get(list_url(view="expanded")))
+    assert listed[0]["assignee"]["id"] == assignee.pk
 
 
 @pytest.mark.django_db

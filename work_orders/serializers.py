@@ -49,3 +49,60 @@ class WorkOrderSerializer(serializers.ModelSerializer):
             setattr(instance, field, value)
         instance.save(update_fields=[*validated_data, "updated_at"])
         return instance
+
+
+class WorkOrderListSerializer(serializers.ModelSerializer):
+    """?view=list, the default. Read-only views extend each other (list → table →
+    expanded); each declares the relations it shows, and the queryset loads only
+    those, so a page costs the same queries whatever its size."""
+
+    select_related: tuple[str, ...] = ()
+
+    class Meta:
+        model = WorkOrder
+        fields = ["id", "description", "status", "priority"]
+
+
+class WorkOrderTableSerializer(WorkOrderListSerializer):
+    """?view=table: adds the due date and the names, for a row of a table."""
+
+    select_related = ("perimeter", "creator", "assignee")
+    perimeter_name = serializers.CharField(source="perimeter.name")
+    creator_name = serializers.CharField(source="creator.display_name")
+    # No Assignee → null (DRF stops at a None in the dotted source).
+    assignee_name = serializers.CharField(source="assignee.display_name", allow_null=True)
+
+    class Meta(WorkOrderListSerializer.Meta):
+        fields = [
+            *WorkOrderListSerializer.Meta.fields,
+            "due_date",
+            "perimeter_name",
+            "creator_name",
+            "assignee_name",
+        ]
+
+
+class PerimeterSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Perimeter
+        fields = ["id", "name", "parent"]
+
+
+class UserSummarySerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(source="get_full_name")
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "full_name", "email"]
+
+
+class WorkOrderExpandedSerializer(WorkOrderTableSerializer):
+    """?view=expanded: nests the Perimeter, Creator and Assignee, for a detail card.
+    Same relations as the table view, so it reuses its select_related."""
+
+    perimeter = PerimeterSummarySerializer()
+    creator = UserSummarySerializer()
+    assignee = UserSummarySerializer(allow_null=True)
+
+    class Meta(WorkOrderTableSerializer.Meta):
+        fields = [*WorkOrderTableSerializer.Meta.fields, "perimeter", "creator", "assignee"]
