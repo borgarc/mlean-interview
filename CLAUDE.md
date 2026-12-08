@@ -21,4 +21,4 @@ Cuando un cambio toca la API (endpoint, método, campo, código de respuesta o p
 1. El PR del cambio de API deja la colección intacta; al ofrecerlo, avisa de que su actualización queda pendiente.
 2. Cuando el usuario confirme el merge, crea desde `main` actualizado la rama `docs/postman-<nº ticket>`.
 3. Cada caso nuevo lleva una petición con descripción y un test de su código de respuesta.
-4. Está hecho cuando la colección, ejecutada en orden contra la app levantada (`docker compose up`), pasa todos sus tests. Sin Node en el host, con newman en Docker: `docker run --rm --network host -v "$PWD/docs:/etc/newman" postman/newman:6-alpine run work-orders.postman_collection.json --env-var …` (las variables de la colección, con usuarios e ids de la BD de dev).
+4. Está hecho cuando la colección, ejecutada en orden contra la app levantada (`docker compose up`), pasa todos sus tests. Sin Node en el host, con newman en Docker: `docker run --rm --network host -v "$PWD/docs:/etc/newman" postman/newman:6-alpine run work-orders.postman_collection.json` (los valores por defecto de las variables son los de la BD de dev; en otra, `--env-var clave=valor`).
