@@ -71,6 +71,10 @@
                   "pm.test(\"Es una página de cursor sin count\", function () {",
                   "    const page = pm.response.json();",
                   "    pm.expect(page).to.have.all.keys(\"next\", \"previous\", \"results\");",
+                  "});",
+                  "pm.test(\"Cada Work Order trae los campos de list\", function () {",
+                  "    pm.response.json().results.forEach(wo =>",
+                  "        pm.expect(wo).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\"));",
                   "});"
                 ]
               }
@@ -90,7 +94,7 @@
                 ""
               ]
             },
-            "description": "Work Orders visibles para el usuario: toda la Facility si es Administrator; si no, las de los Perimeters donde tiene rol y sus descendientes, más las que tiene asignadas como Assignee. Las eliminadas no salen.\n\nPaginación por cursor, de 50 en 50: la respuesta es `{next, previous, results}`, sin `count`. `next`/`previous` son URLs completas (con `?cursor=`) o `null`. Orden por defecto: `-created_at` (más reciente primero), con id como desempate."
+            "description": "Work Orders visibles para el usuario: toda la Facility si es Administrator; si no, las de los Perimeters donde tiene rol y sus descendientes, más las que tiene asignadas como Assignee. Las eliminadas no salen.\n\nPaginación por cursor, de 50 en 50: la respuesta es `{next, previous, results}`, sin `count`. `next`/`previous` son URLs completas (con `?cursor=`) o `null`. Orden por defecto: `-created_at` (más reciente primero), con id como desempate.\n\nSin `?view` cada Work Order sale en la vista `list` (campos mínimos: id, descripción, estado y prioridad). Ver las peticiones «vista table» y «vista expanded»."
           }
         },
         {
@@ -392,7 +396,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/work-orders/?ordering=due_date",
+              "raw": "{{baseUrl}}/api/work-orders/?ordering=due_date&view=table",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -405,10 +409,14 @@
                 {
                   "key": "ordering",
                   "value": "due_date"
+                },
+                {
+                  "key": "view",
+                  "value": "table"
                 }
               ]
             },
-            "description": "La alternativa al orden por defecto: fecha límite más próxima primero, con id como desempate. Valores admitidos: `-created_at` (por defecto) y `due_date`."
+            "description": "La alternativa al orden por defecto: fecha límite más próxima primero, con id como desempate. Valores admitidos: `-created_at` (por defecto) y `due_date`.\n\nCon `?view=table` para que cada Work Order traiga `due_date` (la vista `list` no la incluye)."
           }
         },
         {
@@ -497,6 +505,9 @@
                 "exec": [
                   "pm.test(\"Responde 200\", function () {",
                   "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trae los campos de list\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\");",
                   "});"
                 ]
               }
@@ -517,7 +528,226 @@
                 ""
               ]
             },
-            "description": "404 si no existe, está eliminada o queda fuera del ámbito del usuario."
+            "description": "Sin `?view`, en la vista `list`: id, descripción, estado y prioridad. Acepta `?view=list|table|expanded`, igual que el listado.\n\nLas escrituras (POST/PUT/PATCH) no usan `?view`: responden siempre con perimeter, assignee y creator como ids.\n\n404 si no existe, está eliminada o queda fuera del ámbito del usuario."
+          }
+        },
+        {
+          "name": "Listar en vista table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Cada Work Order trae los campos de table\", function () {",
+                  "    pm.response.json().results.forEach(wo =>",
+                  "        pm.expect(wo).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\", \"due_date\", \"perimeter_name\", \"creator_name\", \"assignee_name\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?view=table",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "table"
+                }
+              ]
+            },
+            "description": "`?view=table` añade a `list` la fecha límite y los nombres de Perimeter, Assignee y Creator, para pintar una tabla sin llamadas extra. El nombre de un usuario es su nombre completo, o su username si no lo tiene; `assignee_name` es `null` si no hay Assignee.\n\nUna sola query por página, sea cual sea su tamaño."
+          }
+        },
+        {
+          "name": "Listar en vista expanded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Cada Work Order trae los campos de expanded\", function () {",
+                  "    pm.response.json().results.forEach(wo =>",
+                  "        pm.expect(wo).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\", \"due_date\", \"perimeter_name\", \"creator_name\", \"assignee_name\", \"perimeter\", \"creator\", \"assignee\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?view=expanded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "expanded"
+                }
+              ]
+            },
+            "description": "`?view=expanded` añade a `table` el Perimeter `{id, name, parent}` y el Creator y el Assignee `{id, username, full_name, email}` anidados (`assignee` es `null` si no hay). Mantiene los `*_name` de `table`: cada vista solo añade campos."
+          }
+        },
+        {
+          "name": "Ver detalle en vista table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trae los campos de table\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\", \"due_date\", \"perimeter_name\", \"creator_name\", \"assignee_name\");",
+                  "});",
+                  "pm.test(\"assignee_name es un nombre (tiene Assignee)\", function () {",
+                  "    pm.expect(pm.response.json().assignee_name).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/?view=table",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "table"
+                }
+              ]
+            },
+            "description": "El detalle también acepta `?view`, con las mismas representaciones que el listado."
+          }
+        },
+        {
+          "name": "Ver detalle en vista expanded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trae los campos de expanded\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\", \"due_date\", \"perimeter_name\", \"creator_name\", \"assignee_name\", \"perimeter\", \"creator\", \"assignee\");",
+                  "});",
+                  "pm.test(\"Anida el Perimeter y el Assignee\", function () {",
+                  "    const wo = pm.response.json();",
+                  "    pm.expect(wo.perimeter.id).to.eql(Number(pm.collectionVariables.get(\"perimeterId\")));",
+                  "    pm.expect(wo.assignee.id).to.eql(Number(pm.collectionVariables.get(\"assigneeId\")));",
+                  "    pm.expect(wo.creator).to.have.all.keys(\"id\", \"username\", \"full_name\", \"email\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/?view=expanded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "expanded"
+                }
+              ]
+            },
+            "description": "Perimeter, Creator y Assignee completos, para una ficha de detalle."
+          }
+        },
+        {
+          "name": "Ver detalle con ?view= vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trae los campos de list\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.all.keys(\"id\", \"description\", \"status\", \"priority\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/?view=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Un `?view=` sin valor cuenta como si no hubiera `view`: vista `list`."
           }
         },
         {
@@ -1297,6 +1527,91 @@
               ]
             },
             "description": "El cursor es opaco: hay que usar los enlaces `next`/`previous` tal cual."
+          }
+        },
+        {
+          "name": "Listar con una vista que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Dice qué vistas existen\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql(",
+                  "        {view: [\"Use one of: list, table, expanded.\"]});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/?view=full",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "full"
+                }
+              ]
+            },
+            "description": "Un `view` desconocido es un 400. Valores admitidos: `list` (por defecto), `table` y `expanded`."
+          }
+        },
+        {
+          "name": "Ver detalle con una vista que no existe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Dice qué vistas existen\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql(",
+                  "        {view: [\"Use one of: list, table, expanded.\"]});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/work-orders/{{workOrderId}}/?view=full",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "work-orders",
+                "{{workOrderId}}",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "full"
+                }
+              ]
+            },
+            "description": "También en el detalle. El 400 sale antes de buscar la Work Order, así que no revela si existe."
           }
         }
       ]
