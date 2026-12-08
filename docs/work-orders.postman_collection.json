@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "mPS · Work Orders",
-    "description": "Peticiones de la API de Work Orders.\n\nPreparación (Django admin, http://localhost:8000/admin/):\n1. Una Facility con al menos un Perimeter → `perimeterId`.\n2. Un usuario Manager de ese Perimeter (o de un ancestro) → `username` / `password`.\n3. Un usuario Operator de ese Perimeter → `operatorUsername` / `operatorPassword`.\n4. Un usuario de la misma Facility para asignar → `assigneeId`.\n\nAutenticación: Basic Auth (la que trae DRF por defecto). Por defecto se usa el Manager; las peticiones «como Operator» la sobrescriben.\n\nEjecutando la colección en orden (Run collection) todas las peticiones pasan su test: «Crear» guarda el id en `workOrderId` para las siguientes.",
+    "description": "Peticiones de la API de Work Orders.\n\nLos valores por defecto de las variables son los de la BD de desarrollo (usuarios postman-manager, postman-operator y postman-assignee; contraseña = usuario; Perimeter Corte = 2; Assignee = 4). En otra instalación hay que cambiarlos.\n\nPreparación (Django admin, http://localhost:8000/admin/):\n1. Una Facility con al menos un Perimeter → `perimeterId`.\n2. Un usuario Manager de ese Perimeter (o de un ancestro) → `username` / `password`.\n3. Un usuario Operator de ese Perimeter → `operatorUsername` / `operatorPassword`.\n4. Un usuario de la misma Facility para asignar → `assigneeId`.\n\nAutenticación: Basic Auth (la que trae DRF por defecto). Por defecto se usa el Manager; las peticiones «como Operator» la sobrescriben.\n\nEjecutando la colección en orden (Run collection) todas las peticiones pasan su test: «Crear» guarda el id en `workOrderId` para las siguientes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -26,27 +26,27 @@
     },
     {
       "key": "username",
-      "value": "manager"
+      "value": "postman-manager"
     },
     {
       "key": "password",
-      "value": "manager"
+      "value": "postman-manager"
     },
     {
       "key": "operatorUsername",
-      "value": "operator"
+      "value": "postman-operator"
     },
     {
       "key": "operatorPassword",
-      "value": "operator"
+      "value": "postman-operator"
     },
     {
       "key": "perimeterId",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "assigneeId",
-      "value": "1"
+      "value": "4"
     },
     {
       "key": "workOrderId",
@@ -104,7 +104,10 @@
                   "pm.test(\"Responde 201\", function () {",
                   "    pm.response.to.have.status(201);",
                   "});",
-                  "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);"
+                  "// Only a created Work Order has an id: a failed create keeps the previous one.",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+                  "}"
                 ]
               }
             }
@@ -881,7 +884,10 @@
                   "pm.test(\"Responde 201\", function () {",
                   "    pm.response.to.have.status(201);",
                   "});",
-                  "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);"
+                  "// Only a created Work Order has an id: a failed create keeps the previous one.",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+                  "}"
                 ]
               }
             }
