@@ -30,6 +30,10 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    def display_name(self):
+        """How the user is shown in a table: full name, or username if it is blank."""
+        return self.get_full_name() or self.username
+
 
 # Module level (not nested in PerimeterRole) so PerimeterRole.Meta can reference it;
 # exposed as PerimeterRole.Role.

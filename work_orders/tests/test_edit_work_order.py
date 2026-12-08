@@ -31,10 +31,10 @@ def test_manager_edits_description_priority_assignee_and_due_date(perimeter_tree
     )
 
     assert response.status_code == 200
-    shown = client.get(detail_url(work_order)).json()
+    shown = client.get(detail_url(work_order, view="expanded")).json()
     assert shown["description"] == "Afilar la cuchilla"
     assert shown["priority"] == "CRITICAL"
-    assert shown["assignee"] == assignee.pk
+    assert shown["assignee"]["id"] == assignee.pk
     assert datetime.fromisoformat(shown["due_date"]) == datetime(2026, 12, 24, 8, 30, tzinfo=UTC)
 
 
@@ -100,11 +100,11 @@ def test_status_perimeter_and_creator_are_ignored_on_edit(perimeter_tree):
     )
 
     assert response.status_code == 200
-    shown = client.get(detail_url(work_order)).json()
+    shown = client.get(detail_url(work_order, view="expanded")).json()
     assert shown["description"] == "Afilar la cuchilla"
     assert shown["status"] == "OPEN"
-    assert shown["perimeter"] == perimeter_tree["corte"].pk
-    assert shown["creator"] == manager.pk
+    assert shown["perimeter"]["id"] == perimeter_tree["corte"].pk
+    assert shown["creator"]["id"] == manager.pk
 
 
 @pytest.mark.django_db
@@ -136,7 +136,7 @@ def test_assignee_of_another_facility_is_rejected_on_edit(perimeter_tree):
 
     assert response.status_code == 400
     assert "assignee" in response.json()
-    assert client.get(detail_url(work_order)).json()["assignee"] is None
+    assert client.get(detail_url(work_order, view="expanded")).json()["assignee"] is None
 
 
 @pytest.mark.django_db
@@ -171,7 +171,8 @@ def test_started_work_order_cannot_lose_its_assignee(perimeter_tree, status):
 
     assert response.status_code == 400
     assert "assignee" in response.json()
-    assert client.get(detail_url(work_order)).json()["assignee"] == assignee.pk
+    shown = client.get(detail_url(work_order, view="expanded")).json()
+    assert shown["assignee"]["id"] == assignee.pk
 
 
 @pytest.mark.django_db

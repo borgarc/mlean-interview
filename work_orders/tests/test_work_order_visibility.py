@@ -90,11 +90,11 @@ def test_assignee_without_a_role_sees_the_detail_of_their_work_order(facility_tr
     assignee = make_user(facility=facility_tree["facility"])
     assigned = make_work_order(perimeter=facility_tree["corte"], assignee=assignee)
 
-    response = client_for(assignee).get(detail_url(assigned))
+    response = client_for(assignee).get(detail_url(assigned, view="expanded"))
 
     assert response.status_code == 200
     assert response.json()["id"] == assigned.pk
-    assert response.json()["assignee"] == assignee.pk
+    assert response.json()["assignee"]["id"] == assignee.pk
 
 
 @pytest.mark.django_db

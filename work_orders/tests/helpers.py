@@ -5,8 +5,13 @@ from rest_framework.test import APIClient
 URL = "/api/work-orders/"
 
 
-def detail_url(work_order):
-    return f"{URL}{work_order.pk}/"
+def list_url(view=None):
+    return f"{URL}?view={view}" if view else URL
+
+
+def detail_url(work_order, view=None):
+    url = f"{URL}{work_order.pk}/"
+    return f"{url}?view={view}" if view else url
 
 
 def client_for(user):
