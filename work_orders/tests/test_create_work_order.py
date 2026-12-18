@@ -79,6 +79,25 @@ def test_operator_gets_403_even_with_an_invalid_body(perimeter_tree, body):
 
 
 @pytest.mark.django_db
+def test_manager_only_in_another_facility_gets_403_even_with_an_invalid_body(perimeter_tree):
+    # A leftover role from before the user's Facility was fixed in the admin (story 13).
+    envasado = make_perimeter(facility=make_facility(name="Torrente"), name="Envasado")
+    user = make_user(facility=perimeter_tree["facility"], manager_of=[envasado])
+
+    response = client_for(user).post(URL, {}, format="json")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_administrator_with_an_invalid_body_gets_400(administrator):
+    response = client_for(administrator).post(URL, {}, format="json")
+
+    assert response.status_code == 400
+    assert "perimeter" in response.json()
+
+
+@pytest.mark.django_db
 def test_manager_with_an_invalid_body_gets_400(perimeter_tree):
     manager = make_user(facility=perimeter_tree["facility"], manager_of=[perimeter_tree["corte"]])
 
