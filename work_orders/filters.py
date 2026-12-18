@@ -6,11 +6,11 @@ from work_orders.models import WorkOrder
 
 
 def _facility_users(request):
-    return User.objects.filter(facility_id=request.user.facility_id)
+    return User.objects.in_facility_of(request.user)
 
 
 def _facility_perimeters(request):
-    return Perimeter.objects.filter(facility_id=request.user.facility_id)
+    return Perimeter.objects.in_facility_of(request.user)
 
 
 class WorkOrderFilter(filters.FilterSet):

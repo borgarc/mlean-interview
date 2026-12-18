@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from common.models import SoftDeleteModel
+from organization.models import SoftDeleteFacilityScopedModel
 
 
 # Module level (not nested in WorkOrder) so WorkOrder.Meta can reference them;
@@ -20,7 +20,7 @@ class Status(models.TextChoices):
     VERIFIED = "VERIFIED"
 
 
-class WorkOrder(SoftDeleteModel):
+class WorkOrder(SoftDeleteFacilityScopedModel):
     Priority = Priority
     Status = Status
 
@@ -67,7 +67,10 @@ class WorkOrder(SoftDeleteModel):
         return f"#{self.pk} {self.description[:40]}"
 
     def save(self, *args, **kwargs):
-        self.facility_id = self.perimeter.facility_id
+        # Only on creation: the Perimeter never changes afterwards, and reading it on
+        # every save would cost a query per Transition.
+        if self._state.adding:
+            self.facility_id = self.perimeter.facility_id
         super().save(*args, **kwargs)
 
 
