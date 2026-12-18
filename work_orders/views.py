@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from access.permissions import can_manage_perimeter, visible_work_orders
+from access.permissions import can_create_work_orders, can_manage_perimeter, visible_work_orders
 from work_orders.filters import WorkOrderFilter
 from work_orders.models import WorkOrder
 from work_orders.pagination import WorkOrderCursorPagination
@@ -75,6 +75,14 @@ class WorkOrderViewSet(
         if self.action != "list":
             return queryset
         return super().filter_queryset(queryset)
+
+    def check_permissions(self, request):
+        # Runs before the body is validated: someone who manages no Perimeter can't
+        # create anywhere, so they get 403 whatever they send. Where a Manager may
+        # create depends on the body's Perimeter, checked again in perform_create.
+        super().check_permissions(request)
+        if self.action == "create" and not can_create_work_orders(request.user):
+            raise PermissionDenied("You are not a Manager of any Perimeter.")
 
     def check_object_permissions(self, request, obj):
         # Runs inside get_object(): after the visibility filter (out of scope → 404)

@@ -42,6 +42,20 @@ def can_manage_perimeter(user: User, perimeter: Perimeter) -> bool:
     ).exists()
 
 
+def can_create_work_orders(user: User) -> bool:
+    """True if the user could create a Work Order somewhere: the Facility's
+    Administrator or a Manager of at least one of its Perimeters. Needs no body,
+    so it can be checked before validating one; can_manage_perimeter decides where."""
+    return (
+        user.is_facility_admin
+        or PerimeterRole.objects.filter(
+            user=user,
+            role=PerimeterRole.Role.MANAGER,
+            perimeter__facility_id=user.facility_id,
+        ).exists()
+    )
+
+
 def can_move_work_order(user: User, work_order: WorkOrder) -> bool:
     """True if the user can move the Work Order along its lifecycle: its
     Assignee, a Manager of its Perimeter or of an ancestor, or the Administrator."""

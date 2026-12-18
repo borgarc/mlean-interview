@@ -1,17 +1,11 @@
 import pytest
-from django.test import Client
 from rest_framework.test import APIClient
 
 from access.factories import make_user
+from access.tests.helpers import superuser_client
 from organization.factories import make_facility, make_perimeter
 
 ADD_URL = "/admin/access/perimeterrole/add/"
-
-
-def admin_client(facility):
-    client = Client()
-    client.force_login(make_user(facility=facility, is_staff=True, is_superuser=True))
-    return client
 
 
 def create_work_order_as(user, perimeter):
@@ -37,7 +31,7 @@ def test_manager_role_assigned_in_admin_lets_the_user_create_work_orders():
     user = make_user(facility=facility)
     assert create_work_order_as(user, corte).status_code == 403
 
-    response = admin_client(facility).post(
+    response = superuser_client(facility).post(
         ADD_URL, {"user": user.pk, "perimeter": loncheados.pk, "role": "MANAGER"}
     )
 
@@ -52,7 +46,7 @@ def test_admin_rejects_a_role_on_a_perimeter_of_another_facility():
     foreign_perimeter = make_perimeter(facility=torrente, name="Envasado")
     user = make_user(facility=burgos)
 
-    response = admin_client(burgos).post(
+    response = superuser_client(burgos).post(
         ADD_URL, {"user": user.pk, "perimeter": foreign_perimeter.pk, "role": "MANAGER"}
     )
 
