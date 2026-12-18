@@ -23,7 +23,7 @@ def validate_timezone(value):
 class FacilityScopedQuerySet(models.QuerySet):
     """Rows of a model that belongs to one Facility (a `facility` FK)."""
 
-    def of_facility(self, user):
+    def in_facility_of(self, user):
         """Only the rows of the user's own Facility."""
         return self.filter(facility_id=user.facility_id)
 
@@ -34,7 +34,7 @@ class SoftDeleteFacilityScopedQuerySet(FacilityScopedQuerySet, SoftDeleteQuerySe
 
 class SoftDeleteFacilityScopedModel(SoftDeleteModel):
     """A soft-deletable model that belongs to one Facility: both managers
-    (`objects`, `all_objects`) offer `of_facility(user)`."""
+    (`objects`, `all_objects`) offer `in_facility_of(user)`."""
 
     objects = ActiveManager.from_queryset(SoftDeleteFacilityScopedQuerySet)()
     all_objects = SoftDeleteFacilityScopedQuerySet.as_manager()  # noqa: DJ012

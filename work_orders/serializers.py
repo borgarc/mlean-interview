@@ -27,12 +27,12 @@ class WorkOrderSerializer(serializers.ModelSerializer):
         fields = super().get_fields()
         user = self.context["request"].user
         if self.instance is None:
-            fields["perimeter"].queryset = Perimeter.objects.of_facility(user)
+            fields["perimeter"].queryset = Perimeter.objects.in_facility_of(user)
         else:
             # A Work Order never changes Perimeter: editing it would mean checking
             # permissions on two Perimeters. Move = remove and create another.
             fields["perimeter"] = serializers.PrimaryKeyRelatedField(read_only=True)
-        fields["assignee"].queryset = User.objects.of_facility(user)
+        fields["assignee"].queryset = User.objects.in_facility_of(user)
         return fields
 
     def validate_assignee(self, assignee):

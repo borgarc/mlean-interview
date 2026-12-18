@@ -5,11 +5,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from access.permissions import can_create_work_orders, can_manage_perimeter
+from access.permissions import can_manage_perimeter
 from work_orders.filters import WorkOrderFilter
 from work_orders.models import WorkOrder
 from work_orders.pagination import WorkOrderCursorPagination
-from work_orders.permissions import visible_work_orders
+from work_orders.permissions import can_create_work_orders, visible_work_orders
 from work_orders.serializers import (
     TransitionSerializer,
     WorkOrderExpandedSerializer,
