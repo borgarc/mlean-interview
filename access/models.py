@@ -3,8 +3,10 @@ from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
+from organization.models import FacilityScopedQuerySet
 
-class UserManager(DjangoUserManager):
+
+class UserManager(DjangoUserManager.from_queryset(FacilityScopedQuerySet)):
     def create_superuser(self, username, email=None, password=None, **extra_fields):
         # `createsuperuser` passes ForeignKey REQUIRED_FIELDS as the raw id
         # (e.g. facility="1"), not as an instance.

@@ -5,10 +5,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from access.permissions import can_create_work_orders, can_manage_perimeter, visible_work_orders
+from access.permissions import can_create_work_orders, can_manage_perimeter
 from work_orders.filters import WorkOrderFilter
 from work_orders.models import WorkOrder
 from work_orders.pagination import WorkOrderCursorPagination
+from work_orders.permissions import visible_work_orders
 from work_orders.serializers import (
     TransitionSerializer,
     WorkOrderExpandedSerializer,
@@ -16,7 +17,7 @@ from work_orders.serializers import (
     WorkOrderSerializer,
     WorkOrderTableSerializer,
 )
-from work_orders.state_machine import transition_rule
+from work_orders.state_machine import ALLOWED_TRANSITIONS
 
 # ?view= → the read-only serializer that draws it (list, the default, has no joins).
 SERIALIZER_BY_VIEW = {
@@ -126,7 +127,7 @@ class WorkOrderViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         to_status = serializer.validated_data["to_status"]
-        rule = transition_rule(work_order.status, to_status)
+        rule = ALLOWED_TRANSITIONS.get((work_order.status, to_status))
         if rule is None:
             raise ValidationError(
                 {"to_status": [f"A Work Order cannot go from {work_order.status} to {to_status}."]}

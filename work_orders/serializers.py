@@ -25,14 +25,14 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     def get_fields(self):
         # Perimeter and Assignee can only be picked from the user's own Facility.
         fields = super().get_fields()
-        facility_id = self.context["request"].user.facility_id
+        user = self.context["request"].user
         if self.instance is None:
-            fields["perimeter"].queryset = Perimeter.objects.filter(facility_id=facility_id)
+            fields["perimeter"].queryset = Perimeter.objects.of_facility(user)
         else:
             # A Work Order never changes Perimeter: editing it would mean checking
             # permissions on two Perimeters. Move = remove and create another.
             fields["perimeter"] = serializers.PrimaryKeyRelatedField(read_only=True)
-        fields["assignee"].queryset = User.objects.filter(facility_id=facility_id)
+        fields["assignee"].queryset = User.objects.of_facility(user)
         return fields
 
     def validate_assignee(self, assignee):
