@@ -28,6 +28,12 @@ class UserAdmin(DjangoUserAdmin):
         ),
     ]
 
+    def get_readonly_fields(self, request, obj=None):
+        # The user's roles are on Perimeters of its Facility (PerimeterRole.clean);
+        # changing it would leave them on another Facility's tree.
+        readonly = super().get_readonly_fields(request, obj)
+        return [*readonly, "facility"] if obj else readonly
+
     def get_inlines(self, request, obj):
         # Roles are validated against the user's Facility, so add them once the user exists.
         return [PerimeterRoleInline] if obj else []
